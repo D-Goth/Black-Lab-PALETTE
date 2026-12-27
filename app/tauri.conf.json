@@ -27,7 +27,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQzQzNGQ0MzMUU2NkI5RkMKUldUOHVXWWV3L3pEUXlMLzd3a1JiNHFIbEVPV0J1RGNqVzZOZmJkYm1YR0wxdWV2V0ZzQWpZaVcK",
       "endpoints": ["https://github.com/D-Goth/Black-Lab-PALETTE/releases/latest/download/latest.json"],
       "windows": { "installMode": "passive" }
     }

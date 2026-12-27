@@ -251,6 +251,14 @@ dialog h2{font-size:16px;font-weight:600;margin:0 0 12px}
 .pied button{border:1px solid var(--line);height:36px}
 dialog{--op:95%;color:var(--ink);padding:20px;width:min(420px,calc(100vw - 32px))}
 dialog::backdrop{background:#0007}
+dialog.retouche{width:min(320px,calc(100vw - 32px));margin:auto 20px auto auto;--op:92%}
+dialog.retouche::backdrop{background:none}
+dialog.retouche h2{cursor:move;margin:-20px -20px 0;padding:18px 20px 10px;touch-action:none}
+dialog.retouche input[type=number]{width:76px}
+.duo{display:flex;gap:8px;margin-top:14px}
+.duo button{flex:1;height:32px}
+.histo,.courbe{display:block;width:100%;background:var(--hov);border-radius:8px;margin:10px 0}
+.courbe{cursor:crosshair;touch-action:none;color:var(--ink);accent-color:var(--acc)}
 dialog p{margin:8px 0;color:var(--soft)}
 dialog input[type=number]{width:120px}
 #message{position:fixed;z-index:30;bottom:58px;left:50%;translate:-50% 0;padding:10px 16px;--op:94%;max-width:calc(100vw - 40px);box-shadow:0 10px 30px #0006}

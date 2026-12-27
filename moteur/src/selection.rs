@@ -137,6 +137,24 @@ impl Selection {
         })
     }
 
+    // [SEL-08]
+    pub fn reduite(&self, de: Grille, vers: Grille, f: usize) -> Option<Selection> {
+        Selection::nouvelle(vers, |i| {
+            let c = vers.cadre(i);
+            let mut t = vec![0; AIRE];
+            for y in 0..c.h {
+                for x in 0..c.l {
+                    let px = ((c.x + x) * f + f / 2).min(de.l - 1);
+                    let py = ((c.y + y) * f + f / 2).min(de.h - 1);
+                    if let Some(m) = &self.tuiles[py / COTE * de.colonnes() + px / COTE] {
+                        t[y * COTE + x] = m[py % COTE * COTE + px % COTE];
+                    }
+                }
+            }
+            Some(Rc::new(t))
+        })
+    }
+
     pub fn decalee(&self, g: Grille, dx: isize, dy: isize) -> Option<Selection> {
         Selection::nouvelle(g, |i| tuile_decalee(&self.tuiles, g, g, i, dx, dy, 1))
     }

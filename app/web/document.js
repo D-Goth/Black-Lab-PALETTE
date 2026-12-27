@@ -56,10 +56,10 @@ const LOT = 12;
 export function transferer(d, duree, zone, recevoir) {
   const t0 = performance.now();
   do {
-    const n = d.page.rendre(LOT, ...zone);
+    const lot = d.lot ?? LOT, n = d.page.rendre(lot, ...zone);
     if (!n) return false;
     recevoir(new Uint8Array(memoire.buffer, d.page.adresse(), d.page.longueur()));
-    if (n < LOT) return false;
+    if (n < lot) return false;
   } while (performance.now() - t0 < duree);
   return true;
 }

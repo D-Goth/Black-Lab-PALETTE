@@ -9,6 +9,7 @@ import { ajuster, zoomer } from "./vue.js";
 import { deselectionner, effacer, inverser, remplir, toutSelectionner } from "./selection.js";
 import { agrandirZone, recadrer, redimensionner, retournerCalque, tourner } from "./image.js";
 import { coller, collerNouvelle, copier, copierTout, couper } from "./presse.js";
+import { direct, niveauxAuto, regler, repeter } from "./effets.js";
 import { pleinEcran, quitter } from "./principal.js";
 
 const libre = 1;
@@ -22,6 +23,8 @@ export function preparerMenus() {
     Affichage: [["Agrandir", "Ctrl++", () => zoomer(S.D.z * 1.25)], ["Réduire", "Ctrl+-", () => zoomer(S.D.z / 1.25)], ["Ajuster à la fenêtre", "Ctrl+0", ajuster], ["Taille réelle", "Ctrl+1", () => zoomer(1)], ["Règles", "", basculerRegles, libre], null, ["Plein écran", "F11", pleinEcran, libre]],
     Image: [["Recadrer selon la sélection", "Ctrl+Maj+X", recadrer], ["Redimensionner…", "Ctrl+R", redimensionner], ["Taille de la zone de dessin…", "Ctrl+Maj+R", agrandirZone], null, ["Pivoter à droite", "Ctrl+H", tourner("droite", "Pivoter à droite")], ["Pivoter à gauche", "Ctrl+G", tourner("gauche", "Pivoter à gauche")], ["Pivoter de 180°", "Ctrl+J", tourner("demi", "Pivoter de 180°")], ["Retourner horizontalement", "", tourner("horizontal", "Retourner horizontalement")], ["Retourner verticalement", "", tourner("vertical", "Retourner verticalement")], null, ["Aplatir l'image", "Ctrl+Maj+F", actions.aplatir]],
     Calques: [["Ajouter un calque", "Ctrl+Maj+N", actions.ajouter], ["Dupliquer le calque", "Ctrl+Maj+D", actions.dupliquer], ["Fusionner vers le bas", "Ctrl+E", actions.fusionner], ["Supprimer le calque", "", actions.supprimer], ["Opacité et fusion du calque", "F4", () => proprietes()], null, ["Monter le calque", "", actions.monter], ["Descendre le calque", "", actions.descendre], null, ["Retourner le calque horizontalement", "", retournerCalque("horizontal", "Retourner le calque")], ["Retourner le calque verticalement", "", retournerCalque("vertical", "Retourner le calque")]],
+    Ajustements: [["Niveaux automatiques", "Ctrl+Maj+L", niveauxAuto], null, ["Luminosité et contraste…", "Ctrl+Maj+T", regler("lumiere")], ["Teinte et saturation…", "Ctrl+Maj+U", regler("teinte")], ["Température et nuance…", "", regler("balance")], ["Niveaux…", "Ctrl+L", regler("niveaux")], ["Courbes…", "Ctrl+Maj+M", regler("courbes")], null, ["Noir et blanc", "Ctrl+Maj+G", direct("gris")], ["Sépia", "Ctrl+Maj+E", direct("sepia")], ["Inverser les couleurs", "Ctrl+Maj+I", direct("inverser")], ["Postériser…", "Ctrl+Maj+P", regler("posteriser")]],
+    Effets: [["Refaire le dernier effet", "Ctrl+F", repeter], null, ["Flou gaussien…", "", regler("gaussien")], ["Flou de mouvement…", "", regler("mouvement")], ["Pixeliser…", "", regler("pixels")], ["Netteté…", "", regler("nettete")]],
     Fenêtres: [...Object.entries(NOMS).map(([k, n]) => [n, "", () => basculerFen(k), libre, k]), null, ["Tout laisser flotter", "", () => disposer(flottantes()), libre], ["Tout ancrer sur les côtés", "", () => disposer(ancrees()), libre], ["Afficher ou masquer tout", "Tab", basculerPanneaux, libre]],
   };
   for (const x of Object.values(MENUS).flat()) if (x?.[1]) RACC[x[1].toLowerCase()] = x;

@@ -1,3 +1,4 @@
+import base64
 import datetime
 import json
 import pathlib
@@ -41,6 +42,17 @@ def verifier(tag):
     print(notes(version()), end="")
 
 
+# [PUB-05]
+def numero(texte):
+    return base64.b64decode(base64.b64decode(texte).decode().splitlines()[1])[2:10]
+
+
+def controler(signature):
+    config = json.loads((RACINE / "app" / "tauri.conf.json").read_text("utf-8"))
+    if numero(signature) != numero(config["plugins"]["updater"]["pubkey"]):
+        sys.exit("La clé privée des secrets ne correspond pas à la clé publique de l'application.")
+
+
 # [PUB-03]
 def ranger():
     SORTIE.mkdir(exist_ok=True)
@@ -52,6 +64,7 @@ def ranger():
             signature = f.with_name(f.name + ".sig")
             if not signature.is_file():
                 sys.exit(f"Signature absente : {signature.name}")
+            controler(signature.read_text("utf-8"))
             nom = f"Black-Lab-PALETTE-{version()}-{fin}"
             shutil.copy2(f, SORTIE / nom)
             (SORTIE / f"{cible}.json").write_text(

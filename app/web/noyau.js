@@ -33,8 +33,10 @@ export function dire(t) {
 export const erreur = (e) => dire(String(e?.message ?? e));
 
 // [MSG-02]
-export function boite(titre, corps, boutons) {
+export function boite(titre, corps, boutons, classe = "") {
   const b = $("boite");
+  b.className = "verre " + classe;
+  b.removeAttribute("style");
   return new Promise((ok) => {
     const rendre = (v) => { b.onclose = null; b.close(); ok(v); };
     b.replaceChildren(el("h2", { textContent: titre }), ...corps, el("div", { className: "pied" }, ...boutons.map(([nom, valeur, fort]) => el("button", { textContent: nom, className: fort ? "fort" : "", onclick: () => rendre(valeur) }))));

@@ -4,6 +4,7 @@ import { marges } from "./fenetres.js";
 import { OUTILS } from "./outils.js";
 import { tracerContour } from "./selection.js";
 import { tracerTexte } from "./texte.js";
+import { apercu } from "./effets.js";
 
 const toile = $("vue"), dessus = $("dessus"), scene = $("scene");
 let gl = null, U = {}, dpr = 1, demande = false, fond = [0.169, 0.169, 0.169];
@@ -124,13 +125,16 @@ function peindre() {
     gl.clearColor(...fond, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     if (D) {
-      texturer(D);
-      const reste = transferer(D, S.geste ? 40 : 14, zoneVisible(D), envoyer), l = scene.clientWidth, h = scene.clientHeight;
-      gl.uniform4f(U.cadre, (D.x / l) * 2 - 1, 1 - (D.y / h) * 2, ((D.l * D.z) / l) * 2, (-(D.h * D.z) / h) * 2);
-      gl.uniform2f(U.taille, D.l, D.h);
-      gl.uniform1f(U.zoom, D.z * dpr);
+      const zone = zoneVisible(D), V = apercu(D, D.z * dpr, zone), f = V.f ?? 1, l = scene.clientWidth, h = scene.clientHeight;
+      let reste = false;
+      if (V !== D && D.lot === undefined) { texturer(D); reste = transferer(D, 14, zone, envoyer) || true; }
+      texturer(V);
+      reste = transferer(V, S.geste || f > 1 ? 40 : 14, f > 1 ? [0, 0, V.l, V.h] : zone, envoyer) || reste;
+      gl.uniform4f(U.cadre, (D.x / l) * 2 - 1, 1 - (D.y / h) * 2, ((V.l * f * D.z) / l) * 2, (-(V.h * f * D.z) / h) * 2);
+      gl.uniform2f(U.taille, V.l, V.h);
+      gl.uniform1f(U.zoom, D.z * dpr * f);
       gl.uniform1f(U.damier, 8 * dpr);
-      gl.uniform1f(U.fourmis, masquer(D));
+      gl.uniform1f(U.fourmis, masquer(V));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       if (reste) rafraichir();
     }
@@ -248,12 +252,11 @@ export function montrerZoom() {
 $("zoom").oninput = (e) => zoomer(2 ** (e.target.value / 10));
 $("ajuster").onclick = ajuster;
 $("pzoom").onclick = () => zoomer(1);
-scene.addEventListener("wheel", (e) => {
-  e.preventDefault();
-  if (!S.D) return;
+export function roulette(e) {
   const b = scene.getBoundingClientRect(), k = e.deltaMode === 1 ? 33 : 1, dx = e.deltaX * k, dy = e.deltaY * k;
   if (e.ctrlKey || e.metaKey) return zoomer(S.D.z * Math.exp(-borne(dy, -120, 120) * (Math.abs(dy) < 30 ? 0.01 : 0.0022)), e.clientX - b.left, e.clientY - b.top);
   e.shiftKey && !dx ? glisser(-dy, 0) : glisser(-dx, -dy);
-}, { passive: false });
+}
+scene.addEventListener("wheel", (e) => { e.preventDefault(); if (S.D) roulette(e); }, { passive: false });
 new ResizeObserver(mesurer).observe(scene);
 quand("apparence", teinterFond);

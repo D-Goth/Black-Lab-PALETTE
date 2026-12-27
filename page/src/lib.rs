@@ -1,4 +1,4 @@
-use moteur::{Cadre, Combinaison, Document, Erreur, Mode, Pinceau, Recherche, Sens};
+use moteur::{Cadre, Combinaison, Document, Effet, Erreur, Mode, Pinceau, Recherche, Sens};
 use wasm_bindgen::prelude::*;
 
 // [PAG-01]
@@ -343,6 +343,44 @@ impl Page {
         self.document
             .ecrire((l, h), pixels, position, nouveau.as_deref(), etape)
             .map_err(dire)
+    }
+
+    // [PAG-17]
+    pub fn retoucher(&mut self, effet: &str) -> Resultat {
+        let effet: Effet = serde_json::from_str(effet).map_err(|e| e.to_string())?;
+        self.document.retoucher(&effet).map_err(dire)
+    }
+
+    pub fn comparer(&mut self, avant: bool) {
+        self.document.comparer(avant);
+    }
+
+    pub fn avancer(&mut self, nombre: usize) -> f32 {
+        self.document.avancer(nombre)
+    }
+
+    pub fn valider(&mut self, etape: &str) {
+        self.document.valider(etape);
+    }
+
+    // [PAG-18]
+    pub fn reduite(&self, f: usize) -> Page {
+        Page {
+            document: self.document.reduite(f),
+            sortie: Vec::new(),
+        }
+    }
+
+    pub fn histogramme(&self) -> Vec<u32> {
+        self.document.histogramme()
+    }
+
+    pub fn propre(&self, x: usize, y: usize, l: usize, h: usize) -> bool {
+        self.document.propre(Cadre { x, y, l, h })
+    }
+
+    pub fn courbe(points: &[f32]) -> Vec<u8> {
+        moteur::courbe(points.as_chunks::<2>().0).to_vec()
     }
 
     // [PAG-13]

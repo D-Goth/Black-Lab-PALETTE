@@ -3,6 +3,7 @@ use crate::deplacement::Flottant;
 use crate::document::{Calque, Document};
 use crate::fusion::fondre;
 use crate::pinceau::Trait;
+use crate::retouche::Retouche;
 use crate::selection::Selection;
 use crate::tuiles::{Cadre, mul, separer};
 
@@ -17,6 +18,7 @@ pub struct Encours<'a> {
     pub actif: usize,
     pub trace: Option<&'a Trait>,
     pub flottant: Option<&'a Flottant>,
+    pub retouche: Option<&'a Retouche>,
     pub selection: Option<&'a Selection>,
 }
 
@@ -33,7 +35,9 @@ pub fn composer(
     for (n, calque) in calques.iter().enumerate().filter(|(_, c)| c.visible) {
         let encours = encours.filter(|e| e.actif == n);
         let deplacee = encours.and_then(|e| e.flottant).map(|f| f.tuile(i));
-        let tuile = deplacee.as_ref().unwrap_or(&calque.tuiles[i]).as_ref();
+        let retouchee = encours.and_then(|e| e.retouche).and_then(|r| r.tuile(i));
+        let tuile = retouchee.or(deplacee.as_ref());
+        let tuile = tuile.unwrap_or(&calque.tuiles[i]).as_ref();
         let trace = encours.and_then(|e| {
             let masque = match e.selection {
                 Some(s) => Some(s.tuiles[i].as_ref()?),
@@ -91,6 +95,9 @@ impl Document {
                     continue;
                 }
                 self.sales[i] = None;
+                if let Some(r) = self.retouche.as_mut().filter(|r| !r.cachee) {
+                    r.calculer(i);
+                }
                 for v in [cadre.x, cadre.y, cadre.l, cadre.h] {
                     sortie.extend_from_slice(&(v as u32).to_le_bytes());
                 }
@@ -137,8 +144,8 @@ impl Document {
         nombre
     }
 
-    pub fn propre(&self) -> bool {
-        self.sales.iter().all(Option::is_none)
+    pub fn propre(&self, vue: Cadre) -> bool {
+        self.sales.iter().flatten().all(|c| !c.touche(vue))
     }
 
     // [REN-05]

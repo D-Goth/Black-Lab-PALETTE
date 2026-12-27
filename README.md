@@ -18,6 +18,8 @@ Un éditeur d'images et de photos léger pour Linux et Windows : simple à prend
 - **Image** : recadrer, redimensionner, pivoter, retourner, changer la zone de dessin.
 - **Presse-papiers** : copier et coller, y compris avec les autres applications.
 - **Texte** : polices du système, gras, italique, souligné, barré, alignement et contour.
+- **Couleurs** : luminosité, contraste, ombres, hautes lumières, teinte, saturation, température, niveaux, courbes, noir et blanc, sépia, inversion et postérisation, avec aperçu en direct.
+- **Effets** : flou gaussien, flou de mouvement, pixelisation et netteté.
 - **Calques** : opacité, 17 modes de fusion, ordre, fusion et aplatissement.
 - **Historique** : jusqu'à 200 étapes, avec retour direct à l'une d'elles.
 - **Grandes images** : jusqu'à 120 mégapixels, selon la carte graphique.
@@ -27,7 +29,7 @@ Les métadonnées des photos (date, lieu, appareil) ne sont pas recopiées dans 
 
 ## Prévu
 
-- Réglages de couleurs, flous et autres effets, déjà présents dans la [maquette](maquette)
+- Autres effets (vignettage, contours, bruit…), déjà présents dans la [maquette](maquette)
 - Lecture des fichiers PSD, à l'étude
 
 ## Mises à jour

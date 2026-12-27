@@ -3,6 +3,108 @@
 Chaque code `[MOD-NN]` présent dans les sources est défini ici, avec la première ligne du bloc concerné.
 Mise à jour : `python3 scripts/references.py`. Seules les définitions s'écrivent à la main.
 
+## AJU
+
+### AJU-01
+
+Liste des réglages et effets, avec leurs limites et leurs valeurs de départ.
+
+`app/web/effets.js`
+
+```js
+const EFFETS = {
+```
+
+### AJU-02
+
+Effet en cours, et valeurs envoyées au moteur. Les distances sont réduites avec l'aperçu.
+
+`app/web/effets.js`
+
+```js
+let E = null;
+```
+
+### AJU-03
+
+Choisit ce qui est affiché : copie réduite de loin, image réelle de près. Un nouveau réglage attend que le précédent soit affiché.
+
+`app/web/effets.js`
+
+```js
+export function apercu(D, echelle, zone) {
+```
+
+### AJU-04
+
+Applique l'effet à l'image entière, avec la progression.
+
+`app/web/effets.js`
+
+```js
+async function appliquer(D, effet, nom) {
+```
+
+### AJU-05
+
+Ouvre la fenêtre d'un réglage. Les flous gardent leurs dernières valeurs, les couleurs repartent de zéro.
+
+`app/web/effets.js`
+
+```js
+function pret() {
+```
+
+### AJU-06
+
+Curseur et champ de saisie liés.
+
+`app/web/effets.js`
+
+```js
+function curseur([nom, a, b], valeur, changer, pas = 1) {
+```
+
+### AJU-07
+
+Choix de la couleur et dessin de l'histogramme.
+
+`app/web/effets.js`
+
+```js
+let canal = 0;
+```
+
+### AJU-08
+
+Niveaux, à la main ou automatiques.
+
+`app/web/effets.js`
+
+```js
+function automatique(h) {
+```
+
+### AJU-09
+
+Éditeur de courbes, à la souris ou au clavier.
+
+`app/web/effets.js`
+
+```js
+function corpsCourbes(D, effet, monter) {
+```
+
+### AJU-10
+
+Déplacement de la fenêtre par son titre. Autour d'elle, on peut toujours zoomer et déplacer l'image.
+
+`app/web/effets.js`
+
+```js
+const b = $("boite");
+```
+
 ## APP
 
 ### APP-01
@@ -809,6 +911,128 @@ Retrouve le chemin d'un numéro, ou refuse.
 pub fn chemin(&self, id: usize) -> Resultat<PathBuf> {
 ```
 
+## FLO
+
+### FLO-01
+
+Flous, pixelisation et netteté, tels que la page les envoie.
+
+`moteur/src/flous.rs`
+
+```rust
+pub enum Flou {
+```
+
+### FLO-02
+
+Limite les valeurs reçues.
+
+`moteur/src/flous.rs`
+
+```rust
+pub fn borner(self) -> Flou {
+```
+
+### FLO-03
+
+Distance à laquelle un pixel peut en influencer un autre.
+
+`moteur/src/flous.rs`
+
+```rust
+pub fn portee(self) -> usize {
+```
+
+### FLO-04
+
+Le flou gaussien est remplacé par trois moyennes, dont le temps de calcul ne dépend pas du rayon. Les grands rayons passent par une image réduite.
+
+`moteur/src/flous.rs`
+
+```rust
+fn boites(rayon: f32) -> [usize; 3] {
+```
+
+### FLO-05
+
+Moyennes glissantes en lignes puis en colonnes, en nombres entiers pour que deux tuiles voisines donnent le même résultat.
+
+`moteur/src/flous.rs`
+
+```rust
+pub struct Plan {
+```
+
+### FLO-06
+
+Copie une zone de l'image. Au-delà du bord, le dernier pixel est répété.
+
+`moteur/src/flous.rs`
+
+```rust
+pub fn region(tuiles: &[Option<Tuile>], g: Grille, x: isize, y: isize, l: usize, h: usize) -> Plan {
+```
+
+### FLO-07
+
+Réduit un calque en faisant la moyenne de carrés de pixels.
+
+`moteur/src/flous.rs`
+
+```rust
+pub fn reduire(tuiles: &[Option<Tuile>], g: Grille, f: usize) -> Plan {
+```
+
+### FLO-08
+
+Agrandit une image réduite et floutée.
+
+`moteur/src/flous.rs`
+
+```rust
+pub fn agrandir(plan: &Plan, f: usize, c: Cadre) -> Option<Tuile> {
+```
+
+### FLO-09
+
+Flou gaussien d'une tuile.
+
+`moteur/src/flous.rs`
+
+```rust
+pub fn gaussien(source: &[Option<Tuile>], g: Grille, c: Cadre, rayon: f32) -> Option<Tuile> {
+```
+
+### FLO-10
+
+Netteté : ajoute l'écart entre l'image et sa version floue.
+
+`moteur/src/flous.rs`
+
+```rust
+pub fn nettete(
+```
+
+### FLO-11
+
+Pixelisation. Les carrés partent du coin de l'image.
+
+`moteur/src/flous.rs`
+
+```rust
+pub fn pixeliser(source: &[Option<Tuile>], g: Grille, c: Cadre, cote: usize) -> Option<Tuile> {
+```
+
+### FLO-12
+
+Flou de mouvement : penche l'image selon l'angle, fait une moyenne en ligne, puis la redresse.
+
+`moteur/src/flous.rs`
+
+```rust
+pub fn mouvement(
+```
+
 ## FON
 
 ### FON-01
@@ -1238,7 +1462,7 @@ Boîte de dialogue. Renvoie la valeur du bouton choisi, ou rien si elle est ferm
 `app/web/noyau.js`
 
 ```js
-export function boite(titre, corps, boutons) {
+export function boite(titre, corps, boutons, classe = "") {
 ```
 
 ## NOU
@@ -1643,6 +1867,26 @@ Zone et pixels d'un calque, pour l'enregistrement.
 pub fn cadre_calque(&self, n: usize) -> Vec<u32> {
 ```
 
+### PAG-17
+
+Aperçu, comparaison et validation d'un effet.
+
+`page/src/lib.rs`
+
+```rust
+pub fn retoucher(&mut self, effet: &str) -> Resultat {
+```
+
+### PAG-18
+
+Copie réduite, histogramme et courbe pour les fenêtres de réglage.
+
+`page/src/lib.rs`
+
+```rust
+pub fn reduite(&self, f: usize) -> Page {
+```
+
 ## PAL
 
 ### PAL-01
@@ -1835,6 +2079,16 @@ def ranger():
 def assembler():
 ```
 
+### PUB-05
+
+Arrête la publication si la clé privée ne correspond pas à la clé publique de l'application.
+
+`scripts/publication.py`
+
+```python
+def numero(texte):
+```
+
 ## REN
 
 ### REN-01
@@ -1937,6 +2191,88 @@ Prépare les zones de la sélection à envoyer à l'affichage.
 pub fn rendre_masque(&mut self, sortie: &mut Vec<u8>, limite: usize) -> usize {
 ```
 
+## RET
+
+### RET-01
+
+Effet demandé par la page : couleurs ou flou.
+
+`moteur/src/retouche.rs`
+
+```rust
+pub enum Effet {
+```
+
+### RET-02
+
+Effet en cours d'aperçu. L'image d'origine reste intacte jusqu'à la validation.
+
+`moteur/src/retouche.rs`
+
+```rust
+pub struct Retouche {
+```
+
+### RET-03
+
+Calcule une tuile à la demande, seulement si la sélection la touche.
+
+`moteur/src/retouche.rs`
+
+```rust
+pub fn calculer(&mut self, i: usize) -> bool {
+```
+
+### RET-04
+
+Mélange l'effet et l'original selon la sélection.
+
+`moteur/src/retouche.rs`
+
+```rust
+fn meler(avant: Option<&Tuile>, apres: Option<Tuile>, masque: &[u8]) -> Option<Tuile> {
+```
+
+### RET-05
+
+Commence ou remplace l'aperçu d'un effet.
+
+`moteur/src/retouche.rs`
+
+```rust
+pub fn retoucher(&mut self, effet: &Effet) -> Result<(), Erreur> {
+```
+
+### RET-06
+
+Calcule le reste par petits lots, puis inscrit le résultat dans l'historique.
+
+`moteur/src/retouche.rs`
+
+```rust
+pub fn avancer(&mut self, nombre: usize) -> f32 {
+```
+
+### RET-07
+
+Copie réduite de l'image, pour un aperçu immédiat sur les grandes photos.
+
+`moteur/src/retouche.rs`
+
+```rust
+pub fn reduite(&self, f: usize) -> Document {
+```
+
+### RET-08
+
+Histogramme du calque actif, dans la sélection s'il y en a une.
+
+`moteur/src/retouche.rs`
+
+```rust
+pub fn histogramme(&self) -> Vec<u32> {
+```
+
 ## SEL
 
 ### SEL-01
@@ -2007,6 +2343,16 @@ Points où le contour croise une ligne horizontale, de gauche à droite.
 
 ```rust
 fn croiser(cotes: &[&[[f32; 2]; 2]], v: f32, sortie: &mut Vec<f32>) {
+```
+
+### SEL-08
+
+Copie réduite d'une sélection.
+
+`moteur/src/selection.rs`
+
+```rust
+pub fn reduite(&self, de: Grille, vers: Grille, f: usize) -> Option<Selection> {
 ```
 
 ## STO
@@ -2205,6 +2551,88 @@ Essai de l'application réelle sous Windows : ouvre une image, dessine, appuie s
 
 ```python
 def photo(nom):
+```
+
+## TON
+
+### TON-01
+
+Réglages de couleurs, tels que la page les envoie.
+
+`moteur/src/tons.rs`
+
+```rust
+pub enum Tons {
+```
+
+### TON-02
+
+Réglage prêt à calculer : une table de 256 valeurs par couleur quand c'est possible, sinon un calcul par pixel.
+
+`moteur/src/tons.rs`
+
+```rust
+pub enum Point {
+```
+
+### TON-03
+
+Luminosité, ombres, hautes lumières et contraste. Le noir et le blanc purs ne bougent pas, sauf si on baisse le contraste.
+
+`moteur/src/tons.rs`
+
+```rust
+fn lumiere(v: f32, [luminosite, contraste, ombres, hautes]: [f32; 4]) -> f32 {
+```
+
+### TON-04
+
+Niveaux : noir, tons moyens et blanc d'entrée, puis noir et blanc obtenus.
+
+`moteur/src/tons.rs`
+
+```rust
+fn niveaux(v: f32, [noir, gamma, blanc, bas, haut]: [f32; 5]) -> f32 {
+```
+
+### TON-05
+
+Courbe qui passe par tous les points sans jamais dépasser leurs hauteurs.
+
+`moteur/src/tons.rs`
+
+```rust
+pub fn courbe(points: &[[f32; 2]]) -> Table {
+```
+
+### TON-06
+
+Prépare le réglage.
+
+`moteur/src/tons.rs`
+
+```rust
+pub fn preparer(&self) -> Point {
+```
+
+### TON-07
+
+Teinte, saturation et clarté d'un pixel.
+
+`moteur/src/tons.rs`
+
+```rust
+fn teinter(p: [u8; 3], [tour, saturation, clarte]: [f32; 3]) -> [u8; 3] {
+```
+
+### TON-08
+
+Applique le réglage. La transparence n'est jamais modifiée.
+
+`moteur/src/tons.rs`
+
+```rust
+pub fn appliquer(&self, pixels: &mut [[u8; 4]]) {
 ```
 
 ## TRA

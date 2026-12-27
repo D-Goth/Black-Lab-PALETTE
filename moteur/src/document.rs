@@ -3,6 +3,7 @@ use crate::deplacement::{Flottant, masquer};
 use crate::fusion::{Mode, fondre};
 use crate::pinceau::{Pinceau, Trait};
 use crate::rendu::{Encours, fusionner, peindre};
+use crate::retouche::Retouche;
 use crate::selection::{Combinaison, Selection};
 use crate::tuiles::{Cadre, Grille, OCTETS, Tuile, premultiplier, separer, tuile_decalee};
 use crate::zone::Recherche;
@@ -44,6 +45,7 @@ pub struct Document {
     pub(crate) masque_sale: Vec<bool>,
     pub(crate) flottant: Option<Flottant>,
     pub(crate) tire: bool,
+    pub(crate) retouche: Option<Retouche>,
     trace: Option<Trait>,
     pub(crate) etapes: Vec<Etape>,
     pub(crate) position: usize,
@@ -152,6 +154,7 @@ impl Document {
             masque_sale: Vec::new(),
             flottant: None,
             tire: false,
+            retouche: None,
             trace: None,
             etapes: vec![Etape {
                 id: 1,
@@ -434,6 +437,8 @@ impl Document {
 
     // [DOC-11]
     pub fn abandonner(&mut self) {
+        self.salir_retouche();
+        self.retouche = None;
         if std::mem::take(&mut self.tire)
             && let Some(f) = self.flottant.take()
         {
@@ -454,13 +459,14 @@ impl Document {
 
     pub(crate) fn encours(&self) -> Option<Encours<'_>> {
         let flottant = self.flottant.as_ref().filter(|f| self.tire && f.pixels());
-        if self.trace.is_none() && flottant.is_none() {
+        if self.trace.is_none() && flottant.is_none() && self.retouche.is_none() {
             return None;
         }
         Some(Encours {
             actif: self.image.actif,
             trace: self.trace.as_ref(),
             flottant,
+            retouche: self.retouche.as_ref(),
             selection: self.image.selection.as_deref(),
         })
     }
@@ -661,7 +667,7 @@ impl Document {
         Ok(())
     }
 
-    fn verifier_visible(&self) -> Resultat {
+    pub(crate) fn verifier_visible(&self) -> Resultat {
         if self.image.calques[self.image.actif].visible {
             Ok(())
         } else {
@@ -1418,6 +1424,6 @@ mod tests {
         let mut d = blanche(300, 300);
         complet(&mut d);
         trait_(&mut d, ROUGE, &[[-500.0, 900.0, 1.0]]);
-        assert!(d.propre());
+        assert!(d.propre(TOUT));
     }
 }
