@@ -4,7 +4,7 @@
 
 **Photo And Layer Editing Tool for Touch-up & Export**
 
-Un éditeur d'images et de photos léger pour Linux et Windows, dans l'esprit de Paint.NET : simple à prendre en main, assez puissant pour le quotidien.
+Un éditeur d'images et de photos léger pour Linux et Windows : simple à prendre en main, assez puissant pour le quotidien.
 
 ![Interface de P.A.L.E.T.T.E.](docs/apercu.png)
 

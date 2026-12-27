@@ -18,7 +18,7 @@
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png", "icons/icon.ico"],
     "category": "GraphicsAndDesign",
     "shortDescription": "Photo And Layer Editing Tool for Touch-up & Export",
-    "longDescription": "Éditeur d'images et de photos léger, avec calques, dans l'esprit de Paint.NET.",
+    "longDescription": "Éditeur d'images et de photos léger, avec calques, texte et sélections.",
     "homepage": "https://github.com/D-Goth/Black-Lab-PALETTE",
     "license": "GPL-3.0-only",
     "licenseFile": "../LICENSE",
