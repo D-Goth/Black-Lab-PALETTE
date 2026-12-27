@@ -2731,6 +2731,16 @@ Essai de l'application réelle sous Windows : ouvre une image, dessine, appuie s
 def photo(nom):
 ```
 
+### TES-05
+
+Sous Windows, dans l'application installée : inverse les couleurs, pose un dégradé, utilise le tampon, et vérifie le fichier enregistré après chaque étape.
+
+`tests/essai_windows.py`
+
+```python
+pyautogui.hotkey("ctrl", "shift", "f")
+```
+
 ## TON
 
 ### TON-01

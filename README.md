@@ -8,7 +8,15 @@ Un éditeur d'images et de photos léger pour Linux et Windows : simple à prend
 
 ![Interface de P.A.L.E.T.T.E.](docs/apercu.png)
 
-> En développement. Gardez une copie de vos images importantes.
+## Télécharger
+
+Les fichiers sont sur la [page des versions](https://github.com/D-Goth/Black-Lab-PALETTE/releases/latest).
+
+- **Windows 10 et 11** : `windows-x64-setup.exe`. L'installateur n'a pas de certificat payant : Windows peut afficher un avertissement au premier lancement.
+- **Ubuntu 22.04, Debian 12 et plus récents** : `linux-amd64.deb`.
+- **Autres distributions** : `linux-x86_64.AppImage`, à rendre exécutable.
+
+> Première version. Gardez une copie de vos images importantes.
 
 ## Ce qui fonctionne
 
