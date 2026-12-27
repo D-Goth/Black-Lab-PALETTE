@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Black-Lab P.A.L.E.T.T.E.</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="police.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="fond"></div>
+<div id="app">
+<header id="barre" class="verre">
+<b><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.500 3.700 6.300 10.900M20.900 11H8.300M17.500 19 11.200 8M3.100 13h12.600M6.500 5l6.300 11M15.500 20.300 9.200 9.400"/></svg><span title="Photo And Layer Editing Tool for Touch-up &amp; Export">P.A.L.E.T.T.E.</span></b>
+<nav id="menus" role="menubar" aria-label="Menu principal"></nav>
+<button id="bannuler" title="Annuler (Ctrl+Z)" aria-label="Annuler"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a5.500 5.500 0 0 1 0 11h-3"/></svg></button>
+<button id="bretablir" title="Rétablir (Ctrl+Y)" aria-label="Rétablir"><svg viewBox="0 0 24 24"><path d="m15 5 5 5-5 5M20 10H10a5.500 5.500 0 0 0 0 11h3"/></svg></button>
+<span class="large"></span>
+<button id="bpalette" title="Outils et commandes (Ctrl+P)" aria-label="Outils et commandes"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.500-4.500"/></svg><span>Outils et commandes</span></button>
+<span class="large"></span>
+<div id="bfens" role="group" aria-label="Fenêtres"></div>
+<button id="bpanneaux" title="Fenêtres (Tab)" aria-label="Afficher ou masquer les fenêtres"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16M15 12h6"/></svg></button>
+<button id="boptions" title="Options (Ctrl+,)" aria-label="Options"><svg viewBox="0 0 24 24"><path d="M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11zM12 20V3"/></svg></button>
+<span class="fens" aria-hidden="true"><i class="trait"></i><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></span>
+</header>
+<div id="gauche" class="quai"><section class="verre panneau" id="poutils" data-f="outils" aria-label="Outils"><h2><span>Outils</span><button class="plier" aria-expanded="true" aria-label="Replier ou déplier Outils"></button><button class="clore" aria-label="Fermer Outils"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></h2><div class="contenu"><nav id="outils" role="toolbar" aria-label="Outils"></nav></div></section></div>
+<main id="corps" class="verre">
+<div id="onglets" role="tablist"></div>
+<div id="reglages"></div>
+<div id="scene"><canvas id="vue"></canvas><canvas id="dessus"></canvas><textarea id="saisie" hidden spellcheck="false" aria-label="Texte du calque"></textarea>
+<div id="bandeau" class="verre" hidden><span></span><button id="roui" class="fort">Recadrer</button><button id="rnon" class="contour">Annuler</button></div>
+<div id="vide" hidden><span>Aucune image ouverte</span><div><button id="vouvrir" class="fort">Ouvrir une image…</button> <button id="vnouveau" class="contour">Nouvelle image…</button></div></div></div>
+</main>
+<aside id="droite" class="quai" aria-label="Fenêtres ancrées">
+<section class="verre panneau" id="pcouleurs" data-f="couleurs" aria-label="Couleurs"><h2><span>Couleurs</span><button class="plier" aria-expanded="true" aria-label="Replier ou déplier Couleurs"></button><button class="clore" aria-label="Fermer Couleurs"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></h2><div class="contenu">
+<div id="cgauche">
+<div id="ctete"><div id="paire"><button id="c2" title="Couleur secondaire (clic droit)" aria-label="Couleur secondaire"><i></i></button><button id="c1" title="Couleur principale (clic gauche)" aria-label="Couleur principale"><i></i></button>
+<button id="cinv" title="Échanger (X)" aria-label="Échanger les couleurs"><svg viewBox="0 0 24 24"><path d="M5 9V5h9a5 5 0 0 1 5 5v9M8 2 5 5l3 3M16 16l3 3 3-3"/></svg></button><button id="cnb" title="Noir et blanc (D)" aria-label="Remettre noir et blanc"><i></i><i></i></button></div><button id="cplus" class="contour"></button></div>
+<div id="roue" tabindex="0" role="slider" aria-label="Teinte et saturation" aria-valuenow="0"><i></i></div></div>
+<div id="cpalette"><button id="cajout" title="Ajouter la couleur au nuancier" aria-label="Ajouter la couleur au nuancier" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><div id="nuancier"></div></div>
+<div id="cdroite"></div></div></section>
+<section class="verre panneau" id="pcalques" data-f="calques" aria-label="Calques"><h2><span>Calques</span><button class="plier" aria-expanded="true" aria-label="Replier ou déplier Calques"></button><button class="clore" aria-label="Fermer Calques"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></h2><div class="contenu">
+<div id="calques"></div><div id="ktete" hidden><select id="kmode" aria-label="Mode de fusion"></select><label><span>Opacité</span><output id="kop"></output><input type="range" id="kopacite" min="0" max="100" aria-label="Opacité du calque"></label></div><div id="kboutons"></div></div></section>
+<section class="verre panneau" id="phist" data-f="historique" aria-label="Historique"><h2><span>Historique</span><button class="plier" aria-expanded="true" aria-label="Replier ou déplier Historique"></button><button class="clore" aria-label="Fermer Historique"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></h2><div class="contenu"><div id="historique"></div><div id="hboutons"></div></div></section>
+</aside>
+<footer id="etat" class="verre"><span id="aide"></span><span class="large"></span><span id="position"></span><button id="dim" title="Redimensionner l'image"></button><button id="ajuster" title="Ajuster à la fenêtre (Ctrl+0)">Ajuster</button><input type="range" id="zoom" min="-40" max="50" aria-label="Zoom"><button id="pzoom" title="Taille réelle (Ctrl+1)"></button></footer>
+</div>
+<div id="flottants"></div>
+<div id="repere" hidden></div>
+<section id="apparence" class="verre volet" hidden aria-label="Options"></section>
+<section id="palette" class="verre volet" hidden aria-label="Commandes"><input id="pq" placeholder="Outil, réglage, effet, calque…" aria-label="Rechercher une commande" spellcheck="false" autocomplete="off"><div id="liste"></div></section>
+<div id="deroulant" class="verre volet" role="menu" hidden></div>
+<section id="effet" class="verre volet" hidden aria-label="Réglage"></section>
+<dialog id="boite" class="verre"></dialog>
+<div id="message" class="verre" role="status" hidden></div>
+<input type="file" id="fichier" accept="image/*" multiple hidden>
+<script src="fonds.js"></script>
+<script src="moteur.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

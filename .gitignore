@@ -1,0 +1,5 @@
+/target
+/essai/web/wasm
+/essai/app/gen
+node_modules
+__pycache__

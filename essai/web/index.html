@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Essai du pinceau</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="police.css"><link rel="stylesheet" href="style.css"></head>
+<body>
+<header>
+<b>Essai du pinceau</b>
+<label>Image<select id="image"><option value="4000x3000">4000 × 3000</option><option value="6000x4000" selected>6000 × 4000</option><option value="8000x6000">8000 × 6000</option></select></label>
+<label>Moteur<select id="mode"><option value="page">Rust dans la page</option><option value="natif">Rust à côté de la page</option></select></label>
+<label>Taille<input type="range" id="taille" min="5" max="800" value="200"><output id="otaille">200 px</output></label>
+<span></span>
+<button id="lancer">Lancer le test automatique</button>
+</header>
+<main><canvas id="vue"></canvas><p id="avis">Chargement…</p></main>
+<footer id="direct">Dessinez dans l'image pour voir les mesures.</footer>
+<dialog id="bilan"><h2>Résultats</h2><div id="tableau"></div><textarea id="texte" readonly aria-label="Résultats à copier"></textarea><div class="pied"><button id="fermer">Fermer</button><button id="copier" class="fort">Copier les résultats</button></div></dialog>
+<script type="module" src="essai.js"></script>
+</body></html>
