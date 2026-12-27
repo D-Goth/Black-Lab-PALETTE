@@ -3,6 +3,7 @@ import { transferer, transfererMasque } from "./document.js";
 import { marges } from "./fenetres.js";
 import { OUTILS } from "./outils.js";
 import { tracerContour } from "./selection.js";
+import { tracerTexte } from "./texte.js";
 
 const toile = $("vue"), dessus = $("dessus"), scene = $("scene");
 let gl = null, U = {}, dpr = 1, demande = false, fond = [0.169, 0.169, 0.169];
@@ -162,6 +163,7 @@ function superposer() {
     for (let i = y; i <= y + h; i++) { c.moveTo(D.x + x * D.z, D.y + i * D.z); c.lineTo(D.x + (x + l) * D.z, D.y + i * D.z); }
     c.stroke();
   }
+  tracerTexte(c);
   tracerContour(c, dpr);
   const o = OUTILS[S.outil], p = S.curseur;
   if (p && o.rond && !S.espace && !S.geste?.main) {

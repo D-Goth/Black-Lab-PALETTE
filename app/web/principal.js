@@ -1,4 +1,4 @@
-import { $, S, CROIX, boite, dire, el, erreur, invoquer, signaler } from "./noyau.js";
+import { $, O, S, CROIX, boite, dire, el, erreur, invoquer, signaler } from "./noyau.js";
 import { chargerMoteur } from "./document.js";
 import { relireCouleurs } from "./couleurs.js";
 import { PLAFOND, fermer, ouvrirFiches } from "./fichiers.js";
@@ -7,6 +7,7 @@ import { appliquer, garderToutDeSuite, optionsPretes, relireOptions } from "./op
 import { choisirOutil, relireOutils } from "./outils.js";
 import { mesurer, preparer } from "./vue.js";
 import { preparerMenus } from "./menus.js";
+import { suivreMaj, verifierMaj } from "./maj.js";
 
 const fenetre = window.__TAURI__.window.getCurrentWindow();
 
@@ -16,6 +17,7 @@ let depart = false;
 export async function quitter() {
   if (depart || S.occupe || $("boite").open) return;
   depart = true;
+  signaler("terminer");
   try {
     const sales = S.docs.filter((d) => d.modifie);
     if (sales.length > 1) {
@@ -60,6 +62,8 @@ async function demarrer() {
   document.fonts.load("400 20px Figtree").then(mesurer).catch(() => {});
   await window.__TAURI__.event.listen("ouvrir", (e) => ouvrirFiches(e.payload));
   await fenetre.onCloseRequested((e) => { e.preventDefault(); quitter(); });
+  await suivreMaj();
+  if (O.majAuto) setTimeout(() => verifierMaj(true), 3000);
   await ouvrirFiches(fichiers);
 }
 demarrer().catch(erreur);

@@ -23,6 +23,8 @@ pub enum Erreur {
     PresseVide,
     #[error("Le presse-papiers n'est pas disponible.")]
     PresseFermee,
+    #[error("Mise à jour : {0}")]
+    MiseAJour(String),
     #[error("Erreur système : {0}")]
     Systeme(String),
 }
@@ -54,6 +56,27 @@ impl From<arboard::Error> for Erreur {
             }
             _ => Self::PresseFermee,
         }
+    }
+}
+
+impl From<reqwest::Error> for Erreur {
+    fn from(e: reqwest::Error) -> Self {
+        Self::MiseAJour(if e.is_connect() || e.is_timeout() {
+            "GitHub est injoignable.".into()
+        } else {
+            e.to_string()
+        })
+    }
+}
+
+impl From<tauri_plugin_updater::Error> for Erreur {
+    fn from(e: tauri_plugin_updater::Error) -> Self {
+        Self::MiseAJour(match e {
+            tauri_plugin_updater::Error::Minisign(_) => {
+                "la signature est invalide, rien n'a été installé.".into()
+            }
+            autre => autre.to_string(),
+        })
     }
 }
 

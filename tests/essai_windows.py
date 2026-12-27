@@ -1,8 +1,10 @@
+import os
 import pathlib
 import subprocess
 import sys
 import tempfile
 import time
+import winreg
 
 import pyautogui
 from PIL import Image, ImageGrab
@@ -20,7 +22,11 @@ def photo(nom):
 
 image = pathlib.Path(tempfile.mkdtemp()) / "essai.png"
 Image.new("RGB", (900, 600), "white").save(image)
-app = subprocess.Popen([sys.argv[1], str(image)])
+subprocess.run([sys.argv[1], "/S"], check=True, timeout=180)
+installee = pathlib.Path(os.environ["LOCALAPPDATA"]) / "Black-Lab PALETTE" / "black-lab-palette.exe"
+with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Classes\.png\OpenWithProgids") as cle:
+    winreg.QueryValueEx(cle, "BlackLabPALETTE.Image")
+app = subprocess.Popen([str(installee), str(image)])
 try:
     time.sleep(25)
     photo("ouverture")
@@ -31,6 +37,14 @@ try:
     pyautogui.dragRel(l * 0.1, h * 0.05, duration=1, button="left")
     time.sleep(1)
     photo("trait")
+    pyautogui.press("t")
+    pyautogui.click(l * 0.45, h * 0.35)
+    time.sleep(1)
+    pyautogui.write("Labo", interval=0.1)
+    time.sleep(1)
+    photo("texte")
+    pyautogui.press("escape")
+    time.sleep(1)
     pyautogui.press("f5")
     time.sleep(3)
     pyautogui.hotkey("ctrl", "a")
@@ -44,9 +58,12 @@ try:
     pyautogui.hotkey("ctrl", "s")
     time.sleep(5)
     photo("enregistrement")
+    pyautogui.press("enter")
+    time.sleep(4)
+    photo("fin")
     noirs = sum(p == (0, 0, 0) for p in Image.open(image).convert("RGB").getdata())
-    if noirs < 500:
-        sys.exit(f"Le trait n'est pas dans le fichier enregistré ({noirs} pixels noirs).")
-    print(f"Trait enregistré : {noirs} pixels noirs.")
+    if noirs < 5800:
+        sys.exit(f"Le trait et le texte ne sont pas dans le fichier enregistré ({noirs} pixels noirs).")
+    print(f"Trait et texte enregistrés : {noirs} pixels noirs.")
 finally:
     app.kill()

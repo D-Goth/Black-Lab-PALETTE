@@ -1,4 +1,4 @@
-import { $, S, boite, borne, dire, el, erreur, invoquer } from "./noyau.js";
+import { $, S, boite, borne, dire, el, erreur, invoquer, signaler } from "./noyau.js";
 import { agir, coller as nouveau } from "./document.js";
 import { ajouter, occuper, verifier } from "./fichiers.js";
 import { choisirOutil } from "./outils.js";
@@ -8,6 +8,7 @@ let copie = null;
 
 // [PRE-01]
 async function prendre(fusion) {
+  signaler("terminer");
   if (S.geste) return false;
   const o = S.D.page.extraire(fusion);
   if (!o) { dire("Il n'y a rien à copier ici."); return false; }

@@ -559,6 +559,16 @@ Colle des pixels dans un nouveau calque, au-dessus du calque actif.
 pub fn coller(
 ```
 
+### DOC-17
+
+Pose des pixels sur un nouveau calque ou sur le calque actif, sans toucher à la sélection. Sert à l'outil texte.
+
+`moteur/src/document.rs`
+
+```rust
+pub fn ecrire(
+```
+
 ## DOJ
 
 ### DOJ-01
@@ -1043,6 +1053,80 @@ Pose l'image sur du blanc, pour les formats sans transparence.
 fn sans_alpha(pixels: &[u8]) -> Vec<u8> {
 ```
 
+## LIC
+
+### LIC-01
+
+Réunit les licences des bibliothèques dans un seul fichier, affiché dans les options. Les textes identiques ne sont écrits qu'une fois.
+
+`scripts/licences.py`
+
+```python
+def main():
+```
+
+## MAJ
+
+### MAJ-01
+
+Dernière version publiée, d'après GitHub.
+
+`app/src/maj.rs`
+
+```rust
+struct Publication {
+```
+
+### MAJ-02
+
+Compare les versions et ignore brouillons, préversions et anciennes versions.
+
+`app/src/maj.rs`
+
+```rust
+fn plus_recente(candidate: &str, actuelle: &str) -> bool {
+```
+
+### MAJ-03
+
+Dit si cette copie peut s'installer toute seule : paquet reconnu et clé publique présente.
+
+`app/src/maj.rs`
+
+```rust
+pub fn installee() -> bool {
+```
+
+### MAJ-04
+
+Demande à GitHub la dernière version. Seul le nom de l'application et sa version sont transmis.
+
+`app/src/maj.rs`
+
+```rust
+pub async fn verifier_maj(app: AppHandle) -> Resultat<Option<Nouveaute>> {
+```
+
+### MAJ-05
+
+Télécharge, vérifie la signature, installe et relance.
+
+`app/src/maj.rs`
+
+```rust
+pub async fn installer_maj(app: AppHandle) -> Resultat<()> {
+```
+
+### MAJ-06
+
+Ouvre une page dans le navigateur, seulement si elle appartient au dépôt du projet.
+
+`app/src/maj.rs`
+
+```rust
+pub async fn ouvrir_lien(adresse: String) -> Resultat<()> {
+```
+
 ## MEN
 
 ### MEN-01
@@ -1085,6 +1169,38 @@ Boîte de dialogue. Renvoie la valeur du bouton choisi, ou rien si elle est ferm
 
 ```js
 export function boite(titre, corps, boutons) {
+```
+
+## NOU
+
+### NOU-01
+
+Annonce d'une nouvelle version. « Ignorer » la fait taire jusqu'à la suivante.
+
+`app/web/maj.js`
+
+```js
+export async function verifierMaj(auto) {
+```
+
+### NOU-02
+
+Installe la mise à jour, une fois toutes les images enregistrées.
+
+`app/web/maj.js`
+
+```js
+async function installer() {
+```
+
+### NOU-03
+
+Licences des bibliothèques utilisées.
+
+`app/web/maj.js`
+
+```js
+export async function licences() {
 ```
 
 ## NOY
@@ -1220,7 +1336,7 @@ Barre de réglages de l'outil.
 `app/web/outils.js`
 
 ```js
-function montrerReglages() {
+quand("reglages", montrerReglages);
 ```
 
 ## PAG
@@ -1355,6 +1471,16 @@ Recadrage, taille, rotations et retournements.
 pub fn recadrer(&mut self, x: i32, y: i32, l: usize, h: usize, etape: &str) -> Resultat {
 ```
 
+### PAG-14
+
+Pose le texte dessiné par l'interface.
+
+`page/src/lib.rs`
+
+```rust
+pub fn ecrire(
+```
+
 ## PAL
 
 ### PAL-01
@@ -1429,6 +1555,18 @@ Dessine l'empreinte du pinceau, avec un bord adouci selon la dureté.
 fn dessiner(p: Pinceau, rayon: f32, cx: f32, cy: f32, cote: usize) -> Vec<u8> {
 ```
 
+## POL
+
+### POL-01
+
+Noms des polices installées, triés et sans doublon. Aucun fichier de police n'est transmis.
+
+`app/src/polices.rs`
+
+```rust
+pub fn polices() -> Vec<String> {
+```
+
 ## PRE
 
 ### PRE-01
@@ -1491,6 +1629,48 @@ Démarrage.
 
 ```js
 async function demarrer() {
+```
+
+## PUB
+
+### PUB-01
+
+Version du projet et notes tirées du journal des versions.
+
+`scripts/publication.py`
+
+```python
+def version():
+```
+
+### PUB-02
+
+Vérifie le tag, la clé publique et les notes avant de construire.
+
+`scripts/publication.py`
+
+```python
+def verifier(tag):
+```
+
+### PUB-03
+
+Renomme les paquets et relève leur signature.
+
+`scripts/publication.py`
+
+```python
+def ranger():
+```
+
+### PUB-04
+
+Écrit `latest.json`, lu par les applications installées pour se mettre à jour.
+
+`scripts/publication.py`
+
+```python
+def assembler():
 ```
 
 ## REN
@@ -1987,6 +2167,58 @@ Donne une tuile d'une image décalée, ou `None` si elle est vide. Sert au dépl
 
 ```rust
 pub fn tuile_decalee(
+```
+
+## TXT
+
+### TXT-01
+
+Liste des polices, demandée au système à la première utilisation de l'outil.
+
+`app/web/texte.js`
+
+```js
+export const polices = () => [...new Set(["Figtree", R.texte.police, ...(liste ?? [])])];
+```
+
+### TXT-02
+
+Dessine le texte aux dimensions réelles de l'image. L'aperçu et le résultat sont la même image. Seule la partie visible est calculée.
+
+`app/web/texte.js`
+
+```js
+function composer() {
+```
+
+### TXT-03
+
+Superpose la zone de saisie au texte dessiné. Elle ne montre que le curseur et la partie choisie.
+
+`app/web/texte.js`
+
+```js
+function placer() {
+```
+
+### TXT-04
+
+Ouvre la saisie : poignée de déplacement et raccourcis Ctrl+B, Ctrl+I, Ctrl+U, Échap.
+
+`app/web/texte.js`
+
+```js
+function commencer(p) {
+```
+
+### TXT-05
+
+Valide le texte. Toute autre action (changer d'outil, enregistrer, fermer) le valide aussi, pour ne rien perdre.
+
+`app/web/texte.js`
+
+```js
+export function terminer() {
 ```
 
 ## VUE

@@ -13,7 +13,7 @@ def codes():
     trouves = {}
     fichiers = [p for d in ("moteur/src", "page/src", "app/src") for p in sorted((RACINE / d).glob("*.rs"))]
     fichiers += sorted(p for p in (RACINE / "app" / "web").iterdir() if p.suffix in {".js", ".css"})
-    fichiers += [RACINE / "tests" / "interface.cjs", RACINE / "tests" / "essai_windows.py", RACINE / "scripts" / "icones.py"]
+    fichiers += [RACINE / "tests" / "interface.cjs", RACINE / "tests" / "essai_windows.py", RACINE / "scripts" / "icones.py", RACINE / "scripts" / "licences.py", RACINE / "scripts" / "publication.py"]
     for fichier in fichiers:
         lignes = fichier.read_text(encoding="utf-8").splitlines()
         for i, ligne in enumerate(lignes):

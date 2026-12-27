@@ -23,6 +23,13 @@
     "license": "GPL-3.0-only",
     "licenseFile": "../LICENSE",
     "linux": { "deb": { "section": "graphics", "desktopTemplate": "palette.desktop" } },
-    "windows": { "nsis": { "installMode": "currentUser", "languages": ["French", "English"] } }
+    "windows": { "nsis": { "installMode": "currentUser", "installerHooks": "associations.nsh", "languages": ["French", "English"] } }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": ["https://github.com/D-Goth/Black-Lab-PALETTE/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
   }
 }

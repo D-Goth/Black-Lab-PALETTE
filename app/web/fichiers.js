@@ -76,6 +76,7 @@ export async function nouvelle() {
 
 // [IMA-06]
 export async function fermer(d = S.D) {
+  signaler("terminer");
   if (!d || S.occupe || $("boite").open) return false;
   if (d.modifie) {
     if (d !== S.D) activer(d);

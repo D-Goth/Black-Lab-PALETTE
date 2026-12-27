@@ -1,6 +1,6 @@
 const { chromium } = require("playwright");
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
-const WEB = path.join(__dirname, "../app/web"), TYPES = { html: "text/html", js: "text/javascript", css: "text/css", png: "image/png", wasm: "application/wasm" };
+const WEB = path.join(__dirname, "../app/web"), TYPES = { html: "text/html", js: "text/javascript", css: "text/css", txt: "text/plain", png: "image/png", wasm: "application/wasm" };
 const captures = process.env.CAPTURES;
 
 // [TES-01]
@@ -22,6 +22,10 @@ function simuler() {
     enregistrer_sous: ({ propose }) => ({ id: 5, nom: propose }),
     garder_reglages: ({ reglages }) => { T.garde = structuredClone(reglages); },
     oublier_export: () => null,
+    polices: () => ["DejaVu Sans", "DejaVu Serif"],
+    verifier_maj: () => T.maj ?? null,
+    installer_maj: () => { T.ecoute.maj({ payload: 40 }); return Promise.reject("signature invalide"); },
+    ouvrir_lien: ({ adresse }) => { T.lien = adresse; },
     copier: (c) => { T.presse = c.slice(); },
     coller: () => (T.presse ? T.presse.slice().buffer : Promise.reject("Le presse-papiers ne contient pas d'image.")),
   };
@@ -328,6 +332,67 @@ function simuler() {
     await p.keyboard.press("F5");
     await p.keyboard.press("Control+z");
     await p.waitForSelector("#dim:text-is('300 × 200 px')");
+  });
+  essai("texte", async (p) => {
+    await reel(p);
+    const [x, y] = await milieu(p);
+    await p.keyboard.press("t");
+    await p.locator("#reglages input[type=number]").nth(0).fill("80");
+    await p.mouse.click(x - 150, y - 40);
+    await p.keyboard.type("Bonjour");
+    await p.keyboard.press("Enter");
+    await p.keyboard.type("le labo");
+    await p.waitForFunction(() => document.querySelectorAll("#police option").length === 3);
+    await p.click("[title='Gras (Ctrl+B)']");
+    await p.keyboard.press("Control+u");
+    await p.locator("#reglages input[type=number]").nth(1).fill("6");
+    await p.fill("#hexa", "ff5c67");
+    await p.click("#c2");
+    await p.fill("#hexa", "201020");
+    await p.click("#c1");
+    await photo(p, "texte");
+    const k = await p.locator("#poignee").boundingBox();
+    await p.mouse.move(k.x + 10, k.y + 10);
+    await p.mouse.down();
+    await p.mouse.move(k.x + 30, k.y - 20, { steps: 4 });
+    await p.mouse.up();
+    assert.equal(await p.evaluate(() => document.activeElement.id), "saisie");
+    await p.keyboard.type(" !");
+    assert.equal((await etapes(p)).length, 1);
+    await p.keyboard.press("Escape");
+    assert.equal(await p.locator("#saisie").count(), 0);
+    assert.deepEqual(await p.locator(".calque span").allTextContents(), ["Bonjour", "Fond"]);
+    await photo(p, "texte-pose");
+    await p.mouse.click(x - 150, y + 120);
+    await p.keyboard.press("Escape");
+    assert.equal((await etapes(p)).length, 2);
+    await p.keyboard.press("Control+z");
+    assert.equal((await p.locator(".calque").count()), 1);
+    await p.selectOption("#reglages label:has-text('Écrire dans') select", "actif");
+    await p.mouse.click(x - 100, y);
+    await p.keyboard.type("██");
+    await p.keyboard.press("Control+w");
+    await p.click("#boite button:has-text('Annuler')");
+    assert.deepEqual(await etapes(p), ["Nouvelle image", "Texte"]);
+    assert.equal(await p.locator(".calque").count(), 1);
+    assert.equal(await point(p, -60, 0), "FF5C67");
+  });
+  essai("mise à jour", async (p) => {
+    await p.evaluate(() => { T.maj = { version: "9.0.0", adresse: "https://github.com/D-Goth/Black-Lab-PALETTE/releases/tag/v9.0.0", notes: "- **Flous** et couleurs", installable: true }; });
+    await p.waitForSelector("#maj:not([hidden])");
+    await photo(p, "maj");
+    await neuve(p);
+    await trait(p);
+    await p.click("#maj button:has-text('Installer')");
+    await p.click("#boite .fort");
+    await p.keyboard.press("Control+z");
+    await p.click("#maj button:has-text('Installer')");
+    await p.waitForFunction(() => /signature invalide/.test(document.querySelector("#message").textContent));
+    await p.click("#maj button:has-text('Ignorer')");
+    await p.waitForFunction(() => T.garde?.majIgnoree === "9.0.0");
+    await p.keyboard.press("Control+,");
+    await p.click("#apparence button:has-text('Bibliothèques')");
+    await p.waitForFunction(() => /Figtree/.test(document.querySelector("#boite").textContent));
   });
   essai("petite fenêtre", async (p) => { await neuve(p); await trait(p); assert.equal((await etapes(p)).length, 2); await photo(p, "petite"); });
 

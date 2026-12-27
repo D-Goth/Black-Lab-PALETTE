@@ -5,17 +5,20 @@ import { glisser, rafraichir, zoomer } from "./vue.js";
 import { fermerVolets } from "./menus.js";
 import { BAGUETTE, COMBINER, ETENDUE, SEAU, SOURCE, TIRE, TRACE } from "./selection.js";
 import { recadrer } from "./image.js";
+import { TEXTE, chargerPolices, polices, reprendre } from "./texte.js";
 
 const dessus = $("dessus"), scene = $("scene");
 
 // [OUT-01]
-const REGLAGES = { taille: ["Taille", 1, 1000, "px"], durete: ["Dureté", 0, 100, "%"], opacite: ["Opacité", 1, 100, "%"], espacement: ["Espacement", 1, 200, "%"], fusion: ["Fusion", MODES], mode: ["Sélection", COMBINER], tolerance: ["Tolérance", 0, 100, "%"], etendue: ["Étendue", ETENDUE], source: ["Couleurs lues dans", SOURCE] };
-const DEPART = { selection: { mode: "remplacer" }, baguette: { mode: "remplacer", tolerance: 20, etendue: "voisine", source: "calque" }, seau: { tolerance: 20, etendue: "voisine", source: "calque", fusion: "source-over" }, pinceau: { taille: 28, durete: 75, espacement: 15, fusion: "source-over" }, gomme: { taille: 40, durete: 75, opacite: 100, espacement: 15 }, crayon: { taille: 1, fusion: "source-over" } };
+const REGLAGES = { taille: ["Taille", 1, 1000, "px"], durete: ["Dureté", 0, 100, "%"], opacite: ["Opacité", 1, 100, "%"], espacement: ["Espacement", 1, 200, "%"], fusion: ["Fusion", MODES], mode: ["Sélection", COMBINER], tolerance: ["Tolérance", 0, 100, "%"], etendue: ["Étendue", ETENDUE], source: ["Couleurs lues dans", SOURCE],
+  police: ["Police", "police"], gras: ["Gras (Ctrl+B)", "bascule", '<path d="M7 4.500h6a3.700 3.700 0 0 1 0 7.500H7zM7 12h7a3.800 3.800 0 0 1 0 7.500H7z"/>'], italique: ["Italique (Ctrl+I)", "bascule", '<path d="M10 4.500h7M7 19.500h7M14 4.500l-4 15"/>'], souligne: ["Souligné (Ctrl+U)", "bascule", '<path d="M7 4v7a5 5 0 0 0 10 0V4M6 20h12"/>'], barre: ["Barré", "bascule", '<path d="M16.500 7.500C16 5.500 14.300 4.500 12 4.500c-2.700 0-4.500 1.400-4.500 3.500 0 1.500 1 2.500 2.500 3M4 12h16M14.500 14c1.300.5 2 1.300 2 2.500 0 1.900-1.900 3-4.500 3-2.500 0-4.300-1-5-3"/>'],
+  aligne: ["Alignement", { gauche: "Gauche", centre: "Centre", droite: "Droite" }], contour: ["Contour", 0, 100, "px"], bords: ["Bords", { adoucis: "Adoucis", nets: "Nets" }], cible: ["Écrire dans", { nouveau: "Nouveau calque", actif: "Calque actif" }] };
+const DEPART = { selection: { mode: "remplacer" }, baguette: { mode: "remplacer", tolerance: 20, etendue: "voisine", source: "calque" }, seau: { tolerance: 20, etendue: "voisine", source: "calque", fusion: "source-over" }, texte: { police: "Figtree", taille: 48, gras: false, italique: false, souligne: false, barre: false, aligne: "gauche", contour: 0, bords: "adoucis", cible: "nouveau" }, pinceau: { taille: 28, durete: 75, espacement: 15, fusion: "source-over" }, gomme: { taille: 40, durete: 75, opacite: 100, espacement: 15 }, crayon: { taille: 1, fusion: "source-over" } };
 export const R = structuredClone(DEPART);
 export function relireOutils() {
   for (const [o, regles] of Object.entries(DEPART)) for (const k of Object.keys(regles)) {
     const v = O.outils?.[o]?.[k], [, a, b] = REGLAGES[k];
-    if (typeof a === "object" ? Object.hasOwn(a, v) : Number.isFinite(v) && v >= a && v <= b) R[o][k] = v;
+    if (a === "police" ? typeof v === "string" && v && v.length <= 100 : a === "bascule" ? typeof v === "boolean" : typeof a === "object" ? Object.hasOwn(a, v) : Number.isFinite(v) && v >= a && v <= b) R[o][k] = v;
   }
   R.selection.mode = R.baguette.mode = "remplacer";
   O.outils = R;
@@ -53,6 +56,7 @@ export const OUTILS = {
   pinceau: { nom: "Pinceau", touche: "B", rond: true, ic: '<path d="M20 4 11 13M11 13l-2.500-.5C6 12.500 5 14.500 5 16.500c0 1.500-.8 2.500-2 3 4 1.200 8.500.2 8.500-3.500z"/>', aide: "Clic gauche : couleur principale. Clic droit : secondaire. Crochets [ ] : taille.", ...TRAIT("pinceau", "Pinceau") },
   gomme: { nom: "Gomme", touche: "E", rond: true, ic: '<path d="m8.500 20-5-5a1.500 1.500 0 0 1 0-2L13 3.500a1.500 1.500 0 0 1 2 0l5.500 5.500a1.500 1.500 0 0 1 0 2L11.500 20zM20 20H8.500M8.500 8l7.500 7.500"/>', aide: "Efface jusqu'à la transparence. Crochets [ ] : taille.", ...TRAIT("gomme", "Gomme", { efface: true }) },
   crayon: { nom: "Crayon", touche: "P", rond: true, ic: '<path d="m4 20 1-4.500L16.500 4a2 2 0 0 1 3 0l.5.500a2 2 0 0 1 0 3L8.500 19z M14.500 6l3.500 3.500"/>', aide: "Dessine des pixels nets, sans adoucir les bords.", ...TRAIT("crayon", "Crayon", { pixels: true }) },
+  texte: { nom: "Texte", touche: "T", ic: '<path d="M5 7V4.500h14V7M12 4.500V20M9 20h6"/>', aide: "Cliquez, puis écrivez. Échap ou un clic ailleurs : valider. Contour : couleur secondaire.", curseur: "text", ...TEXTE },
   pipette: { nom: "Pipette", touche: "K", ic: '<path d="m13 7 4 4M11.500 8.500 4 16v4h4l7.500-7.500M14 6l2.500-2.500a2.100 2.100 0 0 1 3 0l1 1a2.100 2.100 0 0 1 0 3L18 10z"/>', aide: "Clic : couleur principale. Clic droit : secondaire.",
     debut(p, e) { const g = { cible: e.button === 2 ? "deux" : "un" }; this.bouge(g, p); return g; },
     bouge(g, p) {
@@ -70,6 +74,7 @@ export function choisirOutil(o) {
   $("aide").textContent = OUTILS[o].aide;
   poserCurseur();
   montrerReglages();
+  if (o === "texte") chargerPolices().then((v) => v && montrerReglages());
   rafraichir();
 }
 const poserCurseur = () => { dessus.style.cursor = !S.D ? "default" : S.geste?.main ? "grabbing" : S.espace ? "grab" : { main: "grab", zoom: "zoom-in" }[S.outil] ?? OUTILS[S.outil].curseur ?? (OUTILS[S.outil].rond ? "none" : "crosshair"); };
@@ -81,11 +86,14 @@ for (const [o, d] of Object.entries(OUTILS)) {
 }
 
 // [OUT-05]
+quand("reglages", montrerReglages);
 function montrerReglages() {
   const o = OUTILS[S.outil], r = R[o.cle ?? S.outil] ?? {};
   $("reglages").replaceChildren(el("strong", { textContent: o.nom }), ...Object.keys(r).map((k) => {
     const [nom, a, b, u] = REGLAGES[k], changer = (v) => { r[k] = v; signaler("garder"); rafraichir(); };
-    if (typeof a === "object") return el("label", {}, nom, el("select", { onchange: (e) => changer(e.target.value) }, ...Object.entries(a).map(([v, t]) => el("option", { value: v, textContent: t, selected: r[k] === v }))));
+    if (a === "bascule") { const x = el("button", { className: "bascule", innerHTML: ic(b), title: nom, ariaLabel: nom, onpointerdown: (e) => e.preventDefault(), onclick: () => { changer(!r[k]); appuye(x, r[k]); reprendre(); } }); appuye(x, r[k]); return x; }
+    if (a === "police") return el("label", {}, nom, el("select", { id: "police", onchange: (e) => { changer(e.target.value); reprendre(); } }, ...polices().map((v) => el("option", { value: v, textContent: v, selected: r[k] === v }))));
+    if (typeof a === "object") return el("label", {}, nom, el("select", { onchange: (e) => { changer(e.target.value); reprendre(); } }, ...Object.entries(a).map(([v, t]) => el("option", { value: v, textContent: t, selected: r[k] === v }))));
     const large = b >= 1000, vers = (v) => (large ? Math.sqrt((v - a) / (b - a)) * 100 : v), de = (v) => (large ? Math.round(a + (b - a) * (v / 100) ** 2) : +v);
     const o = el("input", { type: "number", min: a, max: b, value: r[k], ariaLabel: nom + " en " + u, title: u });
     const i = el("input", { type: "range", min: large ? 0 : a, max: large ? 100 : b, step: large ? 0.5 : 1, value: vers(r[k]), ariaLabel: nom, oninput: (e) => { changer(de(+e.target.value)); o.value = r[k]; } });
@@ -112,6 +120,7 @@ const versImage = (e) => { const v = lieu(e), D = S.D; return { x: (v.x - D.x) /
 // [GES-02]
 quand("image", () => S.geste?.avance?.());
 export function abandonner() {
+  signaler("terminer");
   const g = S.geste;
   if (!g) return;
   S.geste = null;

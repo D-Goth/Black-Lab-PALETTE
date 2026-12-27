@@ -28,6 +28,7 @@ export function liberer(d) {
 // [DOJ-02]
 export function agir(f) {
   if (!S.D || S.geste) return;
+  signaler("terminer");
   const { l, h } = S.D;
   try { f(S.D.page); } catch (e) { return erreur(e); }
   lireVue(S.D);

@@ -1,4 +1,4 @@
-import { $, MODES, S, ic, el, appuye, quand } from "./noyau.js";
+import { $, MODES, S, ic, el, appuye, quand, signaler } from "./noyau.js";
 import { agir, lireVue, vignette } from "./document.js";
 import { abandonner } from "./outils.js";
 import { rafraichir } from "./vue.js";
@@ -67,7 +67,7 @@ function saisir(r, i) {
     const { bouge } = g;
     g = null;
     if (bouge) { const v = +viser(e.clientY).dataset.i; montrerCalques(); actions.bouger(i, v); }
-    else if (S.D.actif !== i && !S.geste) { S.D.page.choisir(i); lireVue(S.D); for (const x of rangs()) x.classList.toggle("on", +x.dataset.i === i); reglerTete(); }
+    else if (S.D.actif !== i && !S.geste) { signaler("terminer"); S.D.page.choisir(i); lireVue(S.D); for (const x of rangs()) x.classList.toggle("on", +x.dataset.i === i); reglerTete(); }
   };
   r.onpointercancel = () => { g = null; montrerCalques(); };
 }
@@ -81,7 +81,7 @@ function reglerTete() {
 // [CAQ-04]
 $("kmode").append(...Object.entries(MODES).map(([value, textContent]) => el("option", { value, textContent })));
 $("kmode").onchange = (e) => agir((p) => p.fondre(e.target.value, "Mode de fusion : " + MODES[e.target.value]));
-$("kopacite").oninput = (e) => { S.D.page.opacite(Math.round(e.target.value * 2.55), undefined); $("kop").textContent = e.target.value + " %"; rafraichir(); };
+$("kopacite").oninput = (e) => { signaler("terminer"); S.D.page.opacite(Math.round(e.target.value * 2.55), undefined); $("kop").textContent = e.target.value + " %"; rafraichir(); };
 $("kopacite").onchange = (e) => agir((p) => p.opacite(Math.round(e.target.value * 2.55), "Opacité du calque"));
 $("kboutons").append(...[
   ["Ajouter un calque", '<path d="M12 5v14M5 12h14"/>', actions.ajouter],

@@ -658,32 +658,75 @@ impl Document {
     // [DOC-16]
     pub fn coller(
         &mut self,
+        taille: (usize, usize),
+        pixels: &[u8],
+        position: (isize, isize),
+        nom: &str,
+        etape: &str,
+    ) -> Resultat {
+        self.poser_pixels(taille, pixels, position, Some(nom), false, etape)
+    }
+
+    // [DOC-17]
+    pub fn ecrire(
+        &mut self,
+        taille: (usize, usize),
+        pixels: &[u8],
+        position: (isize, isize),
+        nouveau: Option<&str>,
+        etape: &str,
+    ) -> Resultat {
+        self.poser_pixels(taille, pixels, position, nouveau, true, etape)
+    }
+
+    fn poser_pixels(
+        &mut self,
         (l, h): (usize, usize),
         pixels: &[u8],
         (x, y): (isize, isize),
-        nom: &str,
+        nouveau: Option<&str>,
+        garder_selection: bool,
         etape: &str,
     ) -> Resultat {
         if l == 0 || h == 0 || pixels.len() != l * h * 4 {
             return Err(Erreur::Taille);
+        }
+        if nouveau.is_none() {
+            self.verifier_visible()?;
         }
         let de = Grille { l, h };
         let source = de.decouper(pixels);
         let id = self.identifiant();
         self.changer(etape, |i| {
             let g = i.grille;
-            let decalee = |n| tuile_decalee(&source, de, g, n, x, y, 4);
-            let calque = Calque {
-                id,
-                nom: nom.into(),
-                tuiles: (0..g.total()).map(decalee).collect(),
-                visible: true,
-                opacite: 255,
-                mode: Mode::Normal,
-            };
-            i.actif += 1;
-            i.calques.insert(i.actif, calque);
-            i.selection = None;
+            let posees = (0..g.total()).map(|n| tuile_decalee(&source, de, g, n, x, y, 4));
+            if let Some(nom) = nouveau {
+                let calque = Calque {
+                    id,
+                    nom: nom.into(),
+                    tuiles: posees.collect(),
+                    visible: true,
+                    opacite: 255,
+                    mode: Mode::Normal,
+                };
+                i.actif += 1;
+                i.calques.insert(i.actif, calque);
+            } else {
+                for (t, posee) in i.calques[i.actif].tuiles.iter_mut().zip(posees) {
+                    match (t.as_mut(), posee) {
+                        (Some(t), Some(p)) => {
+                            let source = p.as_chunks::<4>().0.iter().map(|p| (*p, 255));
+                            let t = Rc::make_mut(t).as_chunks_mut::<4>().0;
+                            fondre(t, source, 255, Mode::Normal);
+                        }
+                        (None, Some(p)) => *t = Some(p),
+                        _ => {}
+                    }
+                }
+            }
+            if !garder_selection {
+                i.selection = None;
+            }
         });
         Ok(())
     }
@@ -1155,6 +1198,15 @@ mod tests {
         assert_eq!(pixel(&d, 260, 290), [255, 0, 0, 255]);
         assert_eq!(d.vue().calques.len(), 2);
         assert!(d.coller((30, 31), &pixels, (0, 0), "x", "x").is_err());
+        d.aller(1);
+        d.selectionner(&carre(0.0, 0.0, 5.0), Combinaison::Remplacer, "S");
+        d.ecrire((30, 30), &pixels, (-20, 200), None, "Texte")
+            .unwrap();
+        assert_eq!(pixel(&d, 0, 215), [255, 0, 0, 255]);
+        assert_eq!(
+            (d.vue().calques.len(), d.vue().selection.is_some()),
+            (1, true)
+        );
         d.ajouter("Vide", "x");
         assert!(d.extraire(false).is_none());
         assert!(d.extraire(true).is_some());

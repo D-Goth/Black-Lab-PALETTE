@@ -4,6 +4,8 @@ mod commandes;
 mod erreurs;
 mod fichiers;
 mod images;
+mod maj;
+mod polices;
 mod stockage;
 
 use commandes::{EnAttente, Lieux};
@@ -57,6 +59,7 @@ fn lancer() -> tauri::Result<()> {
             ouvrir(app, &arguments(args, Path::new(&dossier)));
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(retenu)
@@ -103,6 +106,10 @@ fn lancer() -> tauri::Result<()> {
             commandes::garder_reglages,
             commandes::copier,
             commandes::coller,
+            polices::polices,
+            maj::verifier_maj,
+            maj::installer_maj,
+            maj::ouvrir_lien,
         ])
         .run(tauri::generate_context!())
 }

@@ -3,9 +3,10 @@ import { Fonds } from "./fonds.js";
 import { deHex, remettreNuancier } from "./couleurs.js";
 import { fermerVolets } from "./menus.js";
 import { ajuster } from "./vue.js";
+import { licences, verifierMaj } from "./maj.js";
 
 // [OPT-01]
-const ORIGINE = { theme: "fumee", fond: "cretes", verre: true, op: 58, flou: 9, accent: "#ff5c67", neutre: true, double: true, regles: true };
+const ORIGINE = { theme: "fumee", fond: "cretes", verre: true, op: 58, flou: 9, accent: "#ff5c67", neutre: true, double: true, regles: true, majAuto: true };
 const THEMES = { fumee: ["Verre fumé", "#151214", "#f3ecea"], gris: ["Gris neutre", "#1e1e1e", "#eeeeee"], nuit: ["Nuit bleue", "#10151f", "#e8edf5"], clair: ["Papier", "#f4efe9", "#241d1b"] };
 let vu = "", pret = false, version = "";
 
@@ -56,6 +57,9 @@ function montrerOptions() {
     el("h2", { textContent: "Espace de travail" }), champ("Couleur d'accent", el("input", { type: "color", value: O.accent, oninput: (e) => regler("accent", e.target.value) })), oui("Gris neutre autour de l'image", "neutre"), oui("Outils sur deux colonnes", "double"), oui("Règles", "regles"),
     el("button", { className: "contour rangee", textContent: "Rétablir l'apparence d'origine", onclick: () => { Object.assign(O, ORIGINE); appliquer(); montrerOptions(); } }),
     el("button", { className: "contour rangee", textContent: "Rétablir le nuancier d'origine", onclick: () => { remettreNuancier(); dire("Nuancier d'origine rétabli."); } }),
+    el("h2", { textContent: "Mises à jour" }), oui("Vérifier au démarrage", "majAuto"), el("p", { className: "discret", textContent: "La vérification demande à GitHub le numéro de la dernière version. Rien d'autre n'est envoyé." }),
+    el("button", { className: "contour rangee", textContent: "Vérifier maintenant", onclick: () => verifierMaj(false) }),
+    el("button", { className: "contour rangee", textContent: "Bibliothèques utilisées", onclick: () => { fermerVolets(); licences(); } }),
     el("p", { className: "pied-page", textContent: `Black-Lab P.A.L.E.T.T.E. ${version} · licence GPL-3.0` }));
 }
 export const options = () => { const c = $("apparence").hidden; fermerVolets(); if (c) { montrerOptions(); $("apparence").hidden = false; } };

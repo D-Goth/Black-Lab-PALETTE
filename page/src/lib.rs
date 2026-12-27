@@ -298,6 +298,24 @@ impl Page {
             .map_err(dire)
     }
 
+    // [PAG-14]
+    #[allow(clippy::too_many_arguments)]
+    pub fn ecrire(
+        &mut self,
+        l: usize,
+        h: usize,
+        pixels: &[u8],
+        x: i32,
+        y: i32,
+        nouveau: Option<String>,
+        etape: &str,
+    ) -> Resultat {
+        let position = (x as isize, y as isize);
+        self.document
+            .ecrire((l, h), pixels, position, nouveau.as_deref(), etape)
+            .map_err(dire)
+    }
+
     // [PAG-13]
     pub fn recadrer(&mut self, x: i32, y: i32, l: usize, h: usize, etape: &str) -> Resultat {
         self.document

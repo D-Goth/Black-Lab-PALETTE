@@ -17,6 +17,7 @@ Un éditeur d'images et de photos léger pour Linux et Windows, dans l'esprit de
 - **Dessin** : pinceau, gomme, crayon, pot de peinture et pipette, à la souris ou au stylet, avec la pression.
 - **Image** : recadrer, redimensionner, pivoter, retourner, changer la zone de dessin.
 - **Presse-papiers** : copier et coller, y compris avec les autres applications.
+- **Texte** : polices du système, gras, italique, souligné, barré, alignement et contour.
 - **Calques** : opacité, 17 modes de fusion, ordre, fusion et aplatissement.
 - **Historique** : jusqu'à 200 étapes, avec retour direct à l'une d'elles.
 - **Grandes images** : jusqu'à 120 mégapixels, selon la carte graphique.
@@ -26,13 +27,16 @@ Les métadonnées des photos (date, lieu, appareil) ne sont pas recopiées dans 
 
 ## Prévu
 
-- Texte
 - Réglages de couleurs, flous et autres effets, déjà présents dans la [maquette](maquette)
 - Lecture des fichiers PSD, à l'étude
 
+## Mises à jour
+
+L'application demande à GitHub, au démarrage, le numéro de la dernière version. Cette vérification se désactive dans les options. Une mise à jour ne s'installe qu'à votre demande, et seulement si sa signature est valide. Vos réglages ne sont jamais modifiés.
+
 ## Compiler
 
-Il faut Rust, Node.js, les [dépendances de Tauri](https://tauri.app/start/prerequisites/) et `wasm-bindgen-cli` 0.2.131.
+Il faut Rust, Python 3, Node.js, les [dépendances de Tauri](https://tauri.app/start/prerequisites/) et `wasm-bindgen-cli` 0.2.131.
 
 ```bash
 rustup target add wasm32-unknown-unknown

@@ -218,6 +218,17 @@ output{color:var(--soft);font-variant-numeric:tabular-nums}
 .rang input[type=range]{grid-column:1/-1;width:100%}
 .rang input[type=color]{width:44px;height:28px;padding:0;border:0;background:none}
 .rangee{width:100%;margin-top:12px;height:38px}
+#saisie{position:absolute;left:0;top:0;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;resize:none;overflow:hidden;white-space:pre;color:transparent;transform-origin:0 0;outline:1px dashed var(--acc);z-index:2}
+#saisie::selection{background:color-mix(in srgb,var(--acc) 40%,transparent);color:transparent}
+#poignee{position:absolute;left:0;top:0;width:26px;height:26px;padding:0;display:grid;place-items:center;background:var(--acc);color:var(--on);cursor:move;touch-action:none;z-index:3}
+#reglages .bascule{width:30px;height:28px;padding:0;display:grid;place-items:center;color:var(--soft);margin-right:-10px}
+#reglages .bascule[aria-pressed=true]{background:var(--acc);color:var(--on)}
+#maj{--op:92%;position:fixed;right:16px;bottom:64px;width:min(380px,calc(100vw - 32px));padding:16px;z-index:40}
+#maj h2{font-size:16px;font-weight:600;margin:0 0 8px}
+#maj .notes{max-height:200px;overflow:auto;white-space:pre-line;color:var(--soft);user-select:text}
+#maj progress{width:100%;margin-top:10px;accent-color:var(--acc)}
+.discret{margin:0;font-size:13px;color:var(--soft)}
+.licences{max-height:50vh;overflow:auto;white-space:pre-wrap;font-size:12px;user-select:text}
 .ancres{display:grid;grid-template-columns:repeat(3,26px);gap:3px;margin-left:auto}
 .ancres button{height:26px;padding:0;border:1px solid var(--line);border-radius:6px}
 .ancres button[aria-pressed=true]{background:var(--acc)}

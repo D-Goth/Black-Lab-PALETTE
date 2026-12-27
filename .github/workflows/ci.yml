@@ -85,7 +85,7 @@ jobs:
           PYTHONUTF8: 1
         run: |
           python -m pip install --quiet pyautogui pillow
-          python tests/essai_windows.py target/release/black-lab-palette.exe
+          python tests/essai_windows.py target/release/bundle/nsis/*-setup.exe
       - uses: actions/upload-artifact@v5
         if: always() && runner.os == 'Windows'
         with:
