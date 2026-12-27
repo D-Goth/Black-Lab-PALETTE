@@ -192,9 +192,15 @@ function simuler() {
     await p.evaluate(() => { T.pile = { l: 3000, h: 2000, actif: 0, calques: T.details, avis: ["les groupes de calques ont été défaits"] }; T.ecoute.ouvrir({ payload: [{ id: 3, nom: "travail.ora" }] }); });
     await p.waitForFunction(() => /travail/.test(document.querySelector(".onglet.on")?.textContent));
     assert.equal(await p.locator(".calque").count(), 2);
-    assert.match(await p.textContent("#message"), /groupes/);
+    assert.match(await p.textContent("#message"), /défaits\.$/);
     assert.equal(await p.evaluate(async () => { const { S } = await import("./noyau.js"); return Array.from(S.D.page.vignette(undefined, 60, 40)).join(); }), avant);
     assert(!(await p.isVisible(".onglet.on.sale")));
+    await p.evaluate(() => { T.pile.calques[1].x = -9; T.ecoute.ouvrir({ payload: [{ id: 3, nom: "travail.ora" }] }); });
+    await p.keyboard.press("Control+w");
+    await p.waitForFunction(() => document.querySelectorAll(".onglet").length === 1);
+    await p.evaluate(() => { T.ecoute.ouvrir({ payload: [{ id: 3, nom: "travail.ora" }] }); });
+    await p.waitForFunction(() => /coupé/.test(document.querySelector("#message").textContent));
+    await p.waitForFunction(() => /travail/.test(document.querySelector(".onglet.on")?.textContent));
     await trait(p, 0, 60);
     await p.keyboard.press("Control+Shift+S");
     await p.selectOption("#boite select", "png");

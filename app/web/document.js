@@ -16,11 +16,14 @@ export const vierge = (nom, l, h, fond) => creer(nom, Page.vide(l, h, fond ? tei
 export const depuis = (fiche, format, l, h, pixels) => creer(fiche.nom, Page.importer(l, h, pixels, "Fond", "Ouverture"), { fichier: fiche.id, format });
 export async function depuisPile(fiche, pile, lire) {
   const page = Page.pile(pile.l, pile.h, "Ouverture");
+  let depasse = false;
   try {
     for (let n = 0; n < pile.calques.length; n++) {
-      const o = new Uint8Array(await lire(n)), v = new DataView(o.buffer, o.byteOffset + o.length - 8, 8);
-      page.empiler(v.getUint32(0, true), v.getUint32(4, true), o.subarray(0, o.length - 8), JSON.stringify(pile.calques[n]));
+      const o = new Uint8Array(await lire(n)), v = new DataView(o.buffer, o.byteOffset + o.length - 8, 8), [l, h] = [v.getUint32(0, true), v.getUint32(4, true)], k = pile.calques[n];
+      page.empiler(l, h, o.subarray(0, o.length - 8), JSON.stringify(k));
+      depasse ||= k.x < 0 || k.y < 0 || k.x + l > pile.l || k.y + h > pile.h;
     }
+    if (depasse) pile.avis.push("ce qui dépassait de l'image a été coupé");
     page.prete(pile.actif);
   } catch (e) { page.free(); throw e; }
   return creer(fiche.nom, page, { fichier: fiche.id, format: "ora" });
