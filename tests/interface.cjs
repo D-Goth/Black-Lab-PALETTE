@@ -368,7 +368,7 @@ function simuler() {
     assert.equal((await etapes(p)).length, 2);
     await p.keyboard.press("Control+z");
     assert.equal((await p.locator(".calque").count()), 1);
-    await p.selectOption("#reglages label:has-text('Écrire dans') select", "actif");
+    await p.selectOption("#reglages label:has-text('Calque') select", "actif");
     await p.mouse.click(x - 100, y);
     await p.keyboard.type("██");
     await p.keyboard.press("Control+w");

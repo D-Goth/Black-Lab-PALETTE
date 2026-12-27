@@ -1,4 +1,4 @@
-import { $, S, O, el, ic, invoquer, quand, signaler } from "./noyau.js";
+import { $, S, O, dire, el, ic, invoquer, quand, signaler } from "./noyau.js";
 import { agir } from "./document.js";
 import { C, avecAlpha } from "./couleurs.js";
 import { rafraichir } from "./vue.js";
@@ -82,6 +82,7 @@ function commencer(p) {
   $("dessus").after(zone, poignee);
   refaire();
   zone.focus();
+  if (r.taille * S.D.z < 9) dire("Texte très petit dans cette grande image : augmentez la taille.");
   document.fonts.load(style(r)).then(refaire).catch(() => {});
 }
 export const reprendre = () => T?.zone.focus();
