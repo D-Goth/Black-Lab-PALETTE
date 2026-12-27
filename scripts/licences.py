@@ -10,7 +10,7 @@ SORTIE = RACINE / "app" / "web" / "licences.txt"
 def main():
     sortie = subprocess.run(
         ["cargo", "metadata", "--format-version", "1", "--locked"],
-        cwd=RACINE, check=True, capture_output=True, text=True,
+        cwd=RACINE, check=True, capture_output=True, encoding="utf-8",
     ).stdout
     textes = {}
     for p in json.loads(sortie)["packages"]:
