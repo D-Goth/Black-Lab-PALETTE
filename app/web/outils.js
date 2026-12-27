@@ -87,6 +87,7 @@ for (const [o, d] of Object.entries(OUTILS)) {
 
 // [OUT-05]
 quand("reglages", montrerReglages);
+$("reglages").addEventListener("wheel", (e) => { if (e.deltaY && !e.ctrlKey) $("reglages").scrollLeft += e.deltaY; }, { passive: true });
 function montrerReglages() {
   const o = OUTILS[S.outil], r = R[o.cle ?? S.outil] ?? {};
   $("reglages").replaceChildren(el("strong", { textContent: o.nom }), ...Object.keys(r).map((k) => {

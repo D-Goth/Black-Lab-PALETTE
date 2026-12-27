@@ -1,4 +1,4 @@
-import { $, S, O, dire, el, ic, invoquer, quand, signaler } from "./noyau.js";
+import { $, S, O, borne, dire, el, ic, invoquer, quand, signaler } from "./noyau.js";
 import { agir } from "./document.js";
 import { C, avecAlpha } from "./couleurs.js";
 import { rafraichir } from "./vue.js";
@@ -78,7 +78,8 @@ function commencer(p) {
   poignee.onpointerdown = (e) => { e.preventDefault(); poignee.setPointerCapture(e.pointerId); prise = { x: e.clientX, y: e.clientY, ox: T.x, oy: T.y }; };
   poignee.onpointermove = (e) => { if (!prise || !T) return; T.x = Math.round(prise.ox + (e.clientX - prise.x) / S.D.z); T.y = Math.round(prise.oy + (e.clientY - prise.y) / S.D.z); refaire(); };
   poignee.onpointerup = poignee.onpointercancel = () => { prise = null; reprendre(); };
-  T = { x: Math.round(p.x), y: Math.round(p.y - interligne(r) / 2), zone, poignee, l: 0, h: 0, rendu: null };
+  const h = interligne(r);
+  T = { x: Math.round(borne(p.x, 0, S.D.l)), y: Math.round(borne(p.y - h / 2, 0, Math.max(0, S.D.h - h))), zone, poignee, l: 0, h: 0, rendu: null };
   $("dessus").after(zone, poignee);
   refaire();
   zone.focus();

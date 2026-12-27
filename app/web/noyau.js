@@ -41,7 +41,8 @@ export function boite(titre, corps, boutons) {
     b.onclose = () => { if (!b.open) ok(null); };
     b.onkeydown = (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); b.querySelector(".pied .fort")?.click(); } };
     if (!b.open) b.showModal();
-    b.querySelector("input")?.select?.();
+    const premier = b.querySelector("input[type=number],input[type=text]");
+    premier ? premier.select() : b.querySelector(".pied .fort")?.focus();
   });
 }
 export const champ = (nom, e) => el("label", { className: "rang" }, nom, e);

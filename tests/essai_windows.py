@@ -38,7 +38,7 @@ try:
     time.sleep(1)
     photo("trait")
     pyautogui.press("t")
-    pyautogui.click(l * 0.45, h * 0.35)
+    pyautogui.click(l * 0.45, h * 0.45)
     time.sleep(1)
     pyautogui.write("Labo", interval=0.1)
     time.sleep(1)
@@ -61,7 +61,7 @@ try:
     pyautogui.press("enter")
     time.sleep(4)
     photo("fin")
-    noirs = sum(p == (0, 0, 0) for p in Image.open(image).convert("RGB").getdata())
+    noirs = sum(p == (0, 0, 0) for p in Image.open(image).convert("RGB").get_flattened_data())
     if noirs < 5800:
         sys.exit(f"Le trait et le texte ne sont pas dans le fichier enregistré ({noirs} pixels noirs).")
     print(f"Trait et texte enregistrés : {noirs} pixels noirs.")

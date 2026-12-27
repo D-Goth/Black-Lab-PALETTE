@@ -366,6 +366,11 @@ function simuler() {
     await p.mouse.click(x - 150, y + 120);
     await p.keyboard.press("Escape");
     assert.equal((await etapes(p)).length, 2);
+    await p.mouse.click(x, y - 230);
+    await p.keyboard.type("Dehors");
+    await p.keyboard.press("Escape");
+    assert.equal(await p.locator(".calque").count(), 3);
+    await p.keyboard.press("Control+z");
     await p.keyboard.press("Control+z");
     assert.equal((await p.locator(".calque").count()), 1);
     await p.selectOption("#reglages label:has-text('Calque') select", "actif");
