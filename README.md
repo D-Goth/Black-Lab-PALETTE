@@ -41,4 +41,8 @@ cd essai/app && npx @tauri-apps/cli@2 build
 
 Les codes `[MOD-NN]` présents dans les sources sont expliqués dans [docs/REFERENCES.md](docs/REFERENCES.md).
 
+## Licence
+
+P.A.L.E.T.T.E. est sous licence [GPL-3.0](LICENSE).
+
 La police Figtree, incluse dans la maquette et l'essai, est sous [licence OFL](docs/licences/Figtree-OFL.txt).
