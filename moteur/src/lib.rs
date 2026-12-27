@@ -1,3 +1,5 @@
+mod copie;
+mod degrade;
 mod deplacement;
 mod document;
 mod flous;
@@ -11,6 +13,7 @@ mod transformation;
 mod tuiles;
 mod zone;
 
+pub use copie::Copie;
 pub use document::{Calque, Document, Erreur, Pose, Vue, VueCalque};
 pub use fusion::Mode;
 pub use pinceau::Pinceau;

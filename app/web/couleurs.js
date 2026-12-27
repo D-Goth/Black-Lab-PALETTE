@@ -63,6 +63,7 @@ export function montrerCouleurs() {
   $("c2").style.zIndex = C.cible === "deux" ? 2 : 1;
   if (document.activeElement !== hexa) hexa.value = h.slice(1).toUpperCase();
   Object.assign(O, { couleurs: [C.un, C.aun, C.deux, C.adeux] });
+  signaler("couleurs");
   signaler("garder");
 }
 export function choisirCouleur(h, cible = C.cible, alpha) {

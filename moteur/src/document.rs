@@ -1,4 +1,5 @@
 use crate::COTE;
+use crate::copie::Modele;
 use crate::deplacement::{Flottant, masquer};
 use crate::fusion::{Mode, fondre};
 use crate::pinceau::{Pinceau, Trait};
@@ -393,7 +394,10 @@ impl Document {
         if !image.calques[image.actif].visible {
             return Err(Erreur::Masque);
         }
-        let mut t = Trait::nouveau(pinceau, image.grille.total());
+        let modele = pinceau
+            .copie
+            .map(|c| Modele::nouveau(c, &image.calques, image.actif));
+        let mut t = Trait::nouveau(pinceau, image.grille.total(), modele);
         t.commencer(image.grille, p, &mut self.sales);
         self.trace = Some(t);
         Ok(())
@@ -429,7 +433,13 @@ impl Document {
             }
             let pixels = Rc::make_mut(tuile.get_or_insert_with(|| Rc::new(vec![0; OCTETS])));
             let masque = masque.flatten().map(Vec::as_slice);
-            peindre(pixels.as_chunks_mut::<4>().0, couverture, masque, &t);
+            peindre(
+                pixels.as_chunks_mut::<4>().0,
+                couverture,
+                masque,
+                t.copie(i),
+                &t,
+            );
             change = true;
         }
         change
@@ -864,6 +874,7 @@ mod tests {
         couleur: [255, 0, 0, 255],
         mode: Mode::Normal,
         pixels: false,
+        copie: None,
     };
     const TOUT: Cadre = Cadre {
         x: 0,

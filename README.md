@@ -15,6 +15,8 @@ Un éditeur d'images et de photos léger pour Linux et Windows : simple à prend
 - **Fichiers** : ouvrir et enregistrer en PNG, JPEG et WebP, ou en OpenRaster (`.ora`) pour garder les calques, avec le poids du fichier affiché avant d'enregistrer. L'orientation des photos et leur profil de couleurs sont respectés à l'ouverture.
 - **Sélection** : rectangle, ellipse, lasso et baguette magique, à combiner entre eux ; déplacement des pixels ou du contour.
 - **Dessin** : pinceau, gomme, crayon, pot de peinture et pipette, à la souris ou au stylet, avec la pression.
+- **Dégradés** : linéaire, miroir, rond, losange ou cône, entre deux couleurs, vers la transparence ou pour estomper l'image, à ajuster avant de valider.
+- **Tampon** : recopie une partie de l'image sur une autre, pour effacer un détail gênant.
 - **Image** : recadrer, redimensionner, pivoter, retourner, changer la zone de dessin.
 - **Presse-papiers** : copier et coller, y compris avec les autres applications.
 - **Texte** : polices du système, gras, italique, souligné, barré, alignement et contour.

@@ -103,7 +103,7 @@ function montrerHistorique() {
   $("bannuler").disabled = $("hbannuler").disabled = !D || D.position < 1;
   $("bretablir").disabled = $("hbretablir").disabled = !D || D.position >= D.etapes.length - 1;
 }
-export const annuler = () => { if (S.geste) return abandonner(); if (S.D?.position > 0) agir((p) => p.aller(S.D.position - 1)); };
+export const annuler = () => { if (S.geste) return abandonner(); signaler("terminer"); if (S.D?.position > 0) agir((p) => p.aller(S.D.position - 1)); };
 export const retablir = () => { if (S.D && S.D.position < S.D.etapes.length - 1) agir((p) => p.aller(S.D.position + 1)); };
 $("bannuler").onclick = annuler;
 $("bretablir").onclick = retablir;

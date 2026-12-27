@@ -1,4 +1,5 @@
 use crate::COTE;
+use crate::degrade::{Degrade, Rampe};
 use crate::document::{Document, Erreur};
 use crate::flous::{self, Flou, Plan};
 use crate::selection::Selection;
@@ -13,12 +14,14 @@ use std::rc::Rc;
 pub enum Effet {
     Tons(Tons),
     Flou(Flou),
+    Degrade(Degrade),
 }
 
 enum Pret {
     Point(Point),
     Flou(Flou),
     Ample(usize, Plan),
+    Degrade(Rampe),
 }
 
 // [RET-02]
@@ -37,8 +40,9 @@ impl Retouche {
         source: Vec<Option<Tuile>>,
         selection: Option<Rc<Selection>>,
         effet: &Effet,
-    ) -> Retouche {
+    ) -> Option<Retouche> {
         let pret = match effet {
+            Effet::Degrade(d) => Pret::Degrade(d.preparer()?),
             Effet::Tons(t) => Pret::Point(t.preparer()),
             Effet::Flou(f) => match f.borner() {
                 Flou::Gaussien { rayon } if flous::facteur(rayon) > 1 => {
@@ -50,14 +54,14 @@ impl Retouche {
                 f => Pret::Flou(f),
             },
         };
-        Retouche {
+        Some(Retouche {
             grille,
             faites: vec![None; source.len()],
             source,
             selection,
             pret,
             cachee: false,
-        }
+        })
     }
 
     pub fn touche(&self, i: usize) -> bool {
@@ -95,6 +99,7 @@ impl Retouche {
                 p.appliquer(t.as_chunks_mut::<4>().0);
                 Rc::new(t)
             }),
+            Pret::Degrade(r) => r.appliquer(origine, c),
             Pret::Ample(f, plan) => flous::agrandir(plan, *f, c),
             Pret::Flou(f) if !voisins(f.portee()) => None,
             Pret::Flou(Flou::Gaussien { rayon }) => flous::gaussien(&self.source, g, c, *rayon),
@@ -149,7 +154,8 @@ impl Document {
             image.calques[image.actif].tuiles.clone(),
             image.selection.clone(),
             effet,
-        );
+        )
+        .ok_or(Erreur::Mode)?;
         r.cachee = cachee;
         self.retouche = Some(r);
         self.salir_retouche();

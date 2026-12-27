@@ -1,4 +1,4 @@
-use moteur::{Cadre, Combinaison, Document, Effet, Erreur, Mode, Pinceau, Recherche, Sens};
+use moteur::{Cadre, Combinaison, Copie, Document, Effet, Erreur, Mode, Pinceau, Recherche, Sens};
 use wasm_bindgen::prelude::*;
 
 // [PAG-01]
@@ -95,6 +95,41 @@ impl Page {
             couleur: couleur(teinte),
             mode: Mode::lire(mode).ok_or(Erreur::Mode).map_err(dire)?,
             pixels,
+            copie: None,
+        };
+        self.document
+            .commencer(pinceau, borner([x, y, pression]))
+            .map_err(dire)
+    }
+
+    // [PAG-19]
+    #[allow(clippy::too_many_arguments)]
+    pub fn cloner(
+        &mut self,
+        taille: f32,
+        durete: f32,
+        espacement: f32,
+        force: u8,
+        dx: i32,
+        dy: i32,
+        image: bool,
+        x: f32,
+        y: f32,
+        pression: f32,
+    ) -> Resultat {
+        let ecart = |v: i32| v.clamp(-64_000, 64_000) as isize;
+        let pinceau = Pinceau {
+            taille: taille.clamp(1.0, 2000.0),
+            durete,
+            espacement: espacement.clamp(0.01, 4.0),
+            couleur: [0, 0, 0, force],
+            mode: Mode::Normal,
+            pixels: false,
+            copie: Some(Copie {
+                dx: ecart(dx),
+                dy: ecart(dy),
+                image,
+            }),
         };
         self.document
             .commencer(pinceau, borner([x, y, pression]))

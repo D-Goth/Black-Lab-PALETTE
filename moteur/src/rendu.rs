@@ -58,7 +58,8 @@ pub fn composer(
                     None => tampon.fill([0; 4]),
                 }
                 let masque = masque.map(|m| &m[o..o + cadre.l]);
-                peindre(&mut tampon, &couverture[o..o + cadre.l], masque, t);
+                let copie = t.copie(i).map(|c| &c[o..o + cadre.l]);
+                peindre(&mut tampon, &couverture[o..o + cadre.l], masque, copie, t);
                 fondre(cible, tampon.iter().map(|p| (*p, 255)), force, calque.mode);
             } else if let Some(s) = source {
                 fondre(cible, s.iter().map(|p| (*p, 255)), force, calque.mode);
@@ -68,8 +69,22 @@ pub fn composer(
 }
 
 // [REN-03]
-pub fn peindre(pixels: &mut [[u8; 4]], couverture: &[u8], masque: Option<&[u8]>, t: &Trait) {
+pub fn peindre(
+    pixels: &mut [[u8; 4]],
+    couverture: &[u8],
+    masque: Option<&[u8]>,
+    copie: Option<&[[u8; 4]]>,
+    t: &Trait,
+) {
     let couleur = t.couleur();
+    if let Some(copie) = copie {
+        let source = copie.iter().zip(couverture).enumerate().map(|(k, (p, c))| {
+            let m = masque.map_or(255, |m| u32::from(m[k]));
+            (*p, mul(u32::from(*c), m))
+        });
+        fondre(pixels, source, t.force(), t.mode());
+        return;
+    }
     let source = couverture.iter().map(|c| (couleur, u32::from(*c)));
     match masque {
         Some(m) => {
@@ -222,28 +237,28 @@ impl Document {
 
 // [REN-08]
 pub fn fusionner(calques: &[Calque], total: usize) -> Vec<Option<crate::tuiles::Tuile>> {
+    (0..total).map(|i| reunir(calques, i)).collect()
+}
+
+pub fn reunir(calques: &[Calque], i: usize) -> Option<crate::tuiles::Tuile> {
     let cadre = Cadre {
         x: 0,
         y: 0,
         l: COTE,
         h: COTE,
     };
-    (0..total)
-        .map(|i| {
-            let pleins = calques
-                .iter()
-                .filter(|c| c.visible && c.tuiles[i].is_some())
-                .collect::<Vec<_>>();
-            match pleins[..] {
-                [] => None,
-                [seul] if seul.opacite == 255 => seul.tuiles[i].clone(),
-                _ => {
-                    let mut tuile = vec![0; crate::tuiles::OCTETS];
-                    let zone = tuile.as_chunks_mut::<4>().0;
-                    composer(calques, None, i, cadre, zone);
-                    Some(tuile.into())
-                }
-            }
-        })
-        .collect()
+    let pleins = calques
+        .iter()
+        .filter(|c| c.visible && c.tuiles[i].is_some())
+        .collect::<Vec<_>>();
+    match pleins[..] {
+        [] => None,
+        [seul] if seul.opacite == 255 => seul.tuiles[i].clone(),
+        _ => {
+            let mut tuile = vec![0; crate::tuiles::OCTETS];
+            let zone = tuile.as_chunks_mut::<4>().0;
+            composer(calques, None, i, cadre, zone);
+            Some(tuile.into())
+        }
+    }
 }

@@ -37,6 +37,7 @@ let E = null;
 const traduire = (e, f = 1) => {
   const r = { ...e };
   for (const k of ["rayon", "distance", "cote"]) if (r[k]) r[k] /= f;
+  if (r.de) for (const k of ["de", "a"]) r[k] = r[k].map((v) => v / f);
   if (r.genre === "nettete") r.force /= 100;
   return JSON.stringify(r);
 };
@@ -76,7 +77,7 @@ export function apercu(D, echelle, zone) {
 const oublierVoulu = (D) => { for (const k of ["voulu", "depuis", "cachee", "lot"]) delete D[k]; };
 
 // [AJU-04]
-async function appliquer(D, effet, nom) {
+async function appliquer(D, effet, nom, garder = true) {
   try {
     await occuper(nom + "…", async () => {
       D.page.comparer(false);
@@ -91,11 +92,41 @@ async function appliquer(D, effet, nom) {
       D.page.valider(nom);
     });
     lireVue(D);
-    dernier = structuredClone(effet);
+    if (garder) dernier = structuredClone(effet);
     if (E) E.fini = true;
   } catch (e) { D.page.abandonner(); lacherVue(); E = null; erreur(e); }
   oublierVoulu(D);
   signaler("document");
+  rafraichir();
+}
+
+// [AJU-11]
+export function suivre(D, lire) {
+  lacherVue();
+  D.lot = 2;
+  E = { D, get effet() { return lire(); }, cachee: false, fini: false, reduite: null };
+  rafraichir();
+}
+export function poserSuivi(nom, patient) {
+  const { D } = E;
+  if (patient && D.l * D.h > 6e6) return appliquer(D, E.effet, nom, false);
+  try {
+    const voulu = traduire(E.effet);
+    if (D.voulu !== voulu) D.page.retoucher(voulu);
+    D.page.valider(nom);
+    lireVue(D);
+    E.fini = true;
+  } catch (e) { D.page.abandonner(); lacherVue(); E = null; erreur(e); }
+  oublierVoulu(D);
+  signaler("document");
+  rafraichir();
+}
+export function renoncer() {
+  const { D } = E;
+  D.page.abandonner();
+  oublierVoulu(D);
+  lacherVue();
+  E = null;
   rafraichir();
 }
 
@@ -120,7 +151,7 @@ export const regler = (genre) => async () => {
   if (!D) return;
   const effet = (garde && structuredClone(gardes[genre])) || depart(genre);
   D.lot = 2;
-  E = { D, effet, cachee: false, fini: false, reduite: null };
+  const mien = (E = { D, effet, cachee: false, fini: false, reduite: null });
   const zone = el("div"), monter = () => zone.replaceChildren(...(corps ? corps(D, effet, monter) : Object.entries(curseurs).map(([k, r]) => curseur(r, effet[k], (v) => { effet[k] = v; rafraichir(); }))));
   const avant = el("button", { className: "contour", textContent: "Voir l'original", title: "Maintenez appuyé pour comparer" });
   const comparer = (v) => () => { if (E) E.cachee = v; rafraichir(); };
@@ -132,16 +163,13 @@ export const regler = (genre) => async () => {
   monter();
   rafraichir();
   const ok = await boite(nom, [zone, el("div", { className: "duo" }, avant, remise)], [["Annuler", 0], ["Appliquer", 1, 1]], "retouche");
+  if (E !== mien) return;
   E.cachee = false;
   if (ok) {
     if (garde) gardes[genre] = structuredClone(effet);
     return appliquer(D, effet, nom);
   }
-  D.page.abandonner();
-  oublierVoulu(D);
-  lacherVue();
-  E = null;
-  rafraichir();
+  renoncer();
 };
 
 // [AJU-06]

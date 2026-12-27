@@ -170,6 +170,7 @@ function superposer() {
   tracerTexte(c);
   tracerContour(c, dpr);
   const o = OUTILS[S.outil], p = S.curseur;
+  o.tracer?.(c);
   if (p && o.rond && !S.espace && !S.geste?.main) {
     const r = (o.taille() / 2) * D.z, x = D.x + p.x * D.z, y = D.y + p.y * D.z;
     c.beginPath(); c.arc(x, y, r, 0, 7);

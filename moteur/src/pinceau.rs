@@ -1,4 +1,5 @@
 use crate::COTE;
+use crate::copie::{Copie, Modele};
 use crate::fusion::Mode;
 use crate::tuiles::{Cadre, Grille, mul, premultiplier};
 use std::collections::HashMap;
@@ -13,6 +14,7 @@ pub struct Pinceau {
     pub couleur: [u8; 4],
     pub mode: Mode,
     pub pixels: bool,
+    pub copie: Option<Copie>,
 }
 
 type Pointe = (Rc<Vec<u8>>, usize);
@@ -24,19 +26,21 @@ pub struct Trait {
     couverture: Vec<Option<Vec<u8>>>,
     dernier: [f32; 3],
     reste: f32,
+    modele: Option<Modele>,
 }
 
 const NIVEAUX: f32 = 64.0;
 const FRACTIONS: f32 = 4.0;
 
 impl Trait {
-    pub fn nouveau(pinceau: Pinceau, total: usize) -> Trait {
+    pub fn nouveau(pinceau: Pinceau, total: usize, modele: Option<Modele>) -> Trait {
         Trait {
             pinceau,
             pointes: HashMap::new(),
             couverture: vec![None; total],
             dernier: [0.0; 3],
             reste: 0.0,
+            modele,
         }
     }
 
@@ -54,7 +58,13 @@ impl Trait {
     }
 
     pub fn couverture(&self, i: usize) -> Option<&[u8]> {
-        self.couverture[i].as_deref()
+        let vide = self.modele.as_ref().is_some_and(|m| m.tuile(i).is_none());
+        self.couverture[i].as_deref().filter(|_| !vide)
+    }
+
+    pub fn copie(&self, i: usize) -> Option<&[[u8; 4]]> {
+        let t = self.modele.as_ref()?.tuile(i)?;
+        Some(t.as_chunks::<4>().0)
     }
 
     pub fn commencer(&mut self, g: Grille, p: [f32; 3], sales: &mut [Option<Cadre>]) {
@@ -99,6 +109,13 @@ impl Trait {
                 let ay = y0.max(ty * COTE);
                 let bx = x1.min((tx + 1) * COTE);
                 let by = y1.min((ty + 1) * COTE);
+                if let Some(m) = self
+                    .modele
+                    .as_mut()
+                    .filter(|_| self.couverture[i].is_none())
+                {
+                    m.preparer(g, i);
+                }
                 let tuile = self.couverture[i].get_or_insert_with(|| vec![0; COTE * COTE]);
                 for y in ay..by {
                     let o = (y as isize - haut) as usize * cote + (ax as isize - gauche) as usize;

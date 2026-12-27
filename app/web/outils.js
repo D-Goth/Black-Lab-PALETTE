@@ -5,6 +5,8 @@ import { glisser, rafraichir, zoomer } from "./vue.js";
 import { fermerVolets } from "./menus.js";
 import { BAGUETTE, COMBINER, ETENDUE, SEAU, SOURCE, TIRE, TRACE } from "./selection.js";
 import { recadrer } from "./image.js";
+import { DEGRADE } from "./degrade.js";
+import { TAMPON } from "./tampon.js";
 import { TEXTE, chargerPolices, polices, reprendre } from "./texte.js";
 
 const dessus = $("dessus"), scene = $("scene");
@@ -12,8 +14,9 @@ const dessus = $("dessus"), scene = $("scene");
 // [OUT-01]
 const REGLAGES = { taille: ["Taille", 1, 1000, "px"], durete: ["Dureté", 0, 100, "%"], opacite: ["Opacité", 1, 100, "%"], espacement: ["Espacement", 1, 200, "%"], fusion: ["Fusion", MODES], mode: ["Sélection", COMBINER], tolerance: ["Tolérance", 0, 100, "%"], etendue: ["Étendue", ETENDUE], source: ["Couleurs lues dans", SOURCE],
   police: ["Police", "police"], gras: ["Gras (Ctrl+B)", "bascule", '<path d="M7 4.500h6a3.700 3.700 0 0 1 0 7.500H7zM7 12h7a3.800 3.800 0 0 1 0 7.500H7z"/>'], italique: ["Italique (Ctrl+I)", "bascule", '<path d="M10 4.500h7M7 19.500h7M14 4.500l-4 15"/>'], souligne: ["Souligné (Ctrl+U)", "bascule", '<path d="M7 4v7a5 5 0 0 0 10 0V4M6 20h12"/>'], barre: ["Barré", "bascule", '<path d="M16.500 7.500C16 5.500 14.300 4.500 12 4.500c-2.700 0-4.500 1.400-4.500 3.500 0 1.500 1 2.500 2.500 3M4 12h16M14.500 14c1.300.5 2 1.300 2 2.500 0 1.900-1.900 3-4.500 3-2.500 0-4.300-1-5-3"/>'],
-  aligne: ["", { gauche: "Gauche", centre: "Centre", droite: "Droite" }], contour: ["Contour", 0, 100, "px"], bords: ["Bords", { adoucis: "Adoucis", nets: "Nets" }], cible: ["Calque", { nouveau: "Nouveau", actif: "Actif" }] };
-const DEPART = { selection: { mode: "remplacer" }, baguette: { mode: "remplacer", tolerance: 20, etendue: "voisine", source: "calque" }, seau: { tolerance: 20, etendue: "voisine", source: "calque", fusion: "source-over" }, texte: { police: "Figtree", taille: 48, gras: false, italique: false, souligne: false, barre: false, aligne: "gauche", contour: 0, bords: "adoucis", cible: "nouveau" }, pinceau: { taille: 28, durete: 75, espacement: 15, fusion: "source-over" }, gomme: { taille: 40, durete: 75, opacite: 100, espacement: 15 }, crayon: { taille: 1, fusion: "source-over" } };
+  aligne: ["", { gauche: "Gauche", centre: "Centre", droite: "Droite" }], contour: ["Contour", 0, 100, "px"], bords: ["Bords", { adoucis: "Adoucis", nets: "Nets" }], cible: ["Calque", { nouveau: "Nouveau", actif: "Actif" }],
+  forme: ["Forme", { lineaire: "Linéaire", miroir: "Miroir", radial: "Rond", losange: "Losange", conique: "Cône" }], teintes: ["Couleurs", { deux: "Deux couleurs", vide: "Vers transparent", estompe: "Estomper l'image" }], suivi: ["Source", { suit: "Suit le tampon", fixe: "Repart du même point" }] };
+const DEPART = { selection: { mode: "remplacer" }, baguette: { mode: "remplacer", tolerance: 20, etendue: "voisine", source: "calque" }, seau: { tolerance: 20, etendue: "voisine", source: "calque", fusion: "source-over" }, texte: { police: "Figtree", taille: 48, gras: false, italique: false, souligne: false, barre: false, aligne: "gauche", contour: 0, bords: "adoucis", cible: "nouveau" }, pinceau: { taille: 28, durete: 75, espacement: 15, fusion: "source-over" }, gomme: { taille: 40, durete: 75, opacite: 100, espacement: 15 }, crayon: { taille: 1, fusion: "source-over" }, tampon: { taille: 60, durete: 50, opacite: 100, suivi: "suit", source: "calque" }, degrade: { forme: "lineaire", teintes: "deux", fusion: "source-over" } };
 export const R = structuredClone(DEPART);
 export function relireOutils() {
   for (const [o, regles] of Object.entries(DEPART)) for (const k of Object.keys(regles)) {
@@ -30,15 +33,17 @@ const TRAIT = (cle, nom, plus = {}) => ({
   debut(p, e) {
     const r = R[cle], c = plus.efface ? Math.round(r.opacite * 2.55) : couleurDe(e.button);
     S.D.page.commencer(r.taille, (r.durete ?? 100) / 100, (r.espacement ?? 10) / 100, c, plus.efface ? "destination-out" : r.fusion, !!plus.pixels, p.x, p.y, p.pression);
-    return {
-      points: [],
-      avance() { if (this.points.length) S.D.page.vers(new Float32Array(this.points)); this.points = []; },
-      abandonne() { S.D.page.abandonner(); },
-      finit() { agir((q) => q.finir(nom)); },
-    };
+    return peindre(nom);
   },
-  bouge(g, p) { g.points.push(p.x, p.y, p.pression); },
+  bouge: suivreTrait,
 });
+export const peindre = (nom) => ({
+  points: [],
+  avance() { if (this.points.length) S.D.page.vers(new Float32Array(this.points)); this.points = []; },
+  abandonne() { S.D.page.abandonner(); },
+  finit() { agir((q) => q.finir(nom)); },
+});
+export function suivreTrait(g, p) { g.points.push(p.x, p.y, p.pression); }
 const clicSeul = { debut: () => null };
 
 // [OUT-03]
@@ -55,7 +60,9 @@ export const OUTILS = {
   seau: { nom: "Pot de peinture", touche: "F", ic: '<path d="m10.500 4.500 8 8-6.500 6.500a2 2 0 0 1-2.800 0L4 13.800A2 2 0 0 1 4 11zM8 2l3.500 3.500M3.600 12.500h14.900M20.500 15.500s1.500 2 1.500 3.200a1.500 1.500 0 0 1-3 0c0-1.200 1.500-3.200 1.500-3.200z"/>', aide: "Remplit la zone touchée. Clic gauche : couleur principale. Clic droit : secondaire.", ...SEAU },
   pinceau: { nom: "Pinceau", touche: "B", rond: true, ic: '<path d="M20 4 11 13M11 13l-2.500-.5C6 12.500 5 14.500 5 16.500c0 1.500-.8 2.500-2 3 4 1.200 8.500.2 8.500-3.500z"/>', aide: "Clic gauche : couleur principale. Clic droit : secondaire. Crochets [ ] : taille.", ...TRAIT("pinceau", "Pinceau") },
   gomme: { nom: "Gomme", touche: "E", rond: true, ic: '<path d="m8.500 20-5-5a1.500 1.500 0 0 1 0-2L13 3.500a1.500 1.500 0 0 1 2 0l5.500 5.500a1.500 1.500 0 0 1 0 2L11.500 20zM20 20H8.500M8.500 8l7.500 7.500"/>', aide: "Efface jusqu'à la transparence. Crochets [ ] : taille.", ...TRAIT("gomme", "Gomme", { efface: true }) },
+  tampon: { nom: "Tampon", touche: "L", rond: true, ic: '<path d="M4 20h16M5 16.500h14V14a1.500 1.500 0 0 0-1.500-1.500H14c0-2 1.500-3 1.500-5.500a3.500 3.500 0 0 0-7 0c0 2.500 1.500 3.500 1.500 5.500H6.500A1.500 1.500 0 0 0 5 14z"/>', aide: "Clic droit ou Ctrl + clic : choisir l'endroit à copier. Puis peignez ailleurs.", ...TAMPON },
   crayon: { nom: "Crayon", touche: "P", rond: true, ic: '<path d="m4 20 1-4.500L16.500 4a2 2 0 0 1 3 0l.5.500a2 2 0 0 1 0 3L8.500 19z M14.500 6l3.500 3.500"/>', aide: "Dessine des pixels nets, sans adoucir les bords.", ...TRAIT("crayon", "Crayon", { pixels: true }) },
+  degrade: { nom: "Dégradé", touche: "G", ic: '<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M8 5v14M12 5v14M16 8v.01M16 12v.01M16 16v.01"/>', aide: "Glissez du début à la fin, puis ajustez les deux points. Clic ailleurs ou Entrée : valider. Échap : annuler. Maj : angles réguliers.", ...DEGRADE },
   texte: { nom: "Texte", touche: "T", ic: '<path d="M5 7V4.500h14V7M12 4.500V20M9 20h6"/>', aide: "Cliquez, puis écrivez. Échap ou un clic ailleurs : valider. Contour : couleur secondaire.", curseur: "text", ...TEXTE },
   pipette: { nom: "Pipette", touche: "K", ic: '<path d="m13 7 4 4M11.500 8.500 4 16v4h4l7.500-7.500M14 6l2.500-2.500a2.100 2.100 0 0 1 3 0l1 1a2.100 2.100 0 0 1 0 3L18 10z"/>', aide: "Clic : couleur principale. Clic droit : secondaire.",
     debut(p, e) { const g = { cible: e.button === 2 ? "deux" : "un" }; this.bouge(g, p); return g; },
@@ -69,6 +76,7 @@ export const OUTILS = {
 // [OUT-04]
 export function choisirOutil(o) {
   abandonner();
+  signaler("terminer");
   S.outil = o;
   for (const b of $("outils").querySelectorAll("button")) appuye(b, b.dataset.o === o);
   $("aide").textContent = OUTILS[o].aide;

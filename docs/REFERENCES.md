@@ -42,7 +42,7 @@ Applique l'effet à l'image entière, avec la progression.
 `app/web/effets.js`
 
 ```js
-async function appliquer(D, effet, nom) {
+async function appliquer(D, effet, nom, garder = true) {
 ```
 
 ### AJU-05
@@ -103,6 +103,16 @@ Déplacement de la fenêtre par son titre. Autour d'elle, on peut toujours zoome
 
 ```js
 const b = $("boite");
+```
+
+### AJU-11
+
+Aperçu d'un effet réglé directement sur l'image, sans fenêtre : il suit les réglages jusqu'à sa validation ou son abandon.
+
+`app/web/effets.js`
+
+```js
+export function suivre(D, lire) {
 ```
 
 ## APP
@@ -241,6 +251,38 @@ Bloque les raccourcis du navigateur intégré, comme F5, qui rechargerait l'appl
 
 ```js
 const RESERVEES = /^(f3|f5|f7|(ctrl|meta)\+(shift\+)?[rfghjup])$/i;
+```
+
+## CLO
+
+### CLO-01
+
+Décalage entre l'endroit copié et l'endroit peint, et choix entre le calque actif et l'image entière.
+
+`moteur/src/copie.rs`
+
+```rust
+pub struct Copie {
+```
+
+### CLO-02
+
+Image copiée par le tampon, telle qu'elle était au début du trait : le tampon ne recopie jamais ce qu'il vient de peindre.
+
+`moteur/src/copie.rs`
+
+```rust
+pub struct Modele {
+```
+
+### CLO-03
+
+Prépare une tuile à copier, au moment où le trait l'atteint.
+
+`moteur/src/copie.rs`
+
+```rust
+pub fn preparer(&mut self, g: Grille, i: usize) {
 ```
 
 ## COM
@@ -445,6 +487,110 @@ Relit les couleurs et le nuancier enregistrés, après vérification.
 
 ```js
 const bonne = (h, a) => /^#[0-9a-f]{6}$/.test(h) && Number.isInteger(a) && a >= 0 && a <= 255;
+```
+
+## DEG
+
+### DEG-01
+
+Dégradé demandé par la page : forme, début, fin, deux couleurs et mode de fusion.
+
+`moteur/src/degrade.rs`
+
+```rust
+pub enum Forme {
+```
+
+### DEG-02
+
+Dégradé prêt à calculer. Les 4 097 teintes sont préparées une seule fois, plus finement que les 256 niveaux de l'image.
+
+`moteur/src/degrade.rs`
+
+```rust
+pub struct Rampe {
+```
+
+### DEG-03
+
+Position de chaque pixel d'une ligne entre le début (0) et la fin (1), selon la forme.
+
+`moteur/src/degrade.rs`
+
+```rust
+fn placer(&self, x: usize, y: usize, ligne: &mut [f32; COTE]) {
+```
+
+### DEG-04
+
+Pose le dégradé sur une tuile du calque.
+
+`moteur/src/degrade.rs`
+
+```rust
+pub fn appliquer(&self, origine: Option<&Tuile>, c: Cadre) -> Option<Tuile> {
+```
+
+### DEG-05
+
+Angle approché, à moins d'un dixième de degré, bien plus rapide que le calcul exact.
+
+`moteur/src/degrade.rs`
+
+```rust
+fn angle(x: f32, y: f32) -> f32 {
+```
+
+### DEG-06
+
+Trame qui répartit les arrondis entre pixels voisins, pour éviter les bandes visibles dans les dégradés doux.
+
+`moteur/src/degrade.rs`
+
+```rust
+fn trame(x: usize, y: usize) -> u16 {
+```
+
+## DEJ
+
+### DEJ-01
+
+Dégradé en cours d'ajustement. Les couleurs et les options restent modifiables.
+
+`app/web/degrade.js`
+
+```js
+let G = null;
+```
+
+### DEJ-02
+
+Validation et abandon. Changer d'outil ou lancer une commande valide le dégradé.
+
+`app/web/degrade.js`
+
+```js
+function terminer() {
+```
+
+### DEJ-03
+
+Outil Dégradé : tracer, ou déplacer l'un des deux points. Un nouveau tracé remplace celui qui n'est pas validé.
+
+`app/web/degrade.js`
+
+```js
+const regulier = (o, p) => { const r = Math.hypot(p.x - o.x, p.y - o.y), a = (Math.round((Math.atan2(p.y - o.y
+```
+
+### DEJ-04
+
+Dessine les deux points et la ligne qui les relie.
+
+`app/web/degrade.js`
+
+```js
+tracer(c) {
 ```
 
 ## DEP
@@ -1887,6 +2033,16 @@ Copie réduite, histogramme et courbe pour les fenêtres de réglage.
 pub fn reduite(&self, f: usize) -> Page {
 ```
 
+### PAG-19
+
+Commence un trait de tampon.
+
+`page/src/lib.rs`
+
+```rust
+pub fn cloner(
+```
+
 ## PAL
 
 ### PAL-01
@@ -2118,7 +2274,7 @@ Applique un trait à des pixels. Sert à l'affichage et à la validation du trai
 `moteur/src/rendu.rs`
 
 ```rust
-pub fn peindre(pixels: &mut [[u8; 4]], couverture: &[u8], masque: Option<&[u8]>, t: &Trait) {
+pub fn peindre(
 ```
 
 ### REN-04
@@ -2509,6 +2665,28 @@ Boîte de dialogue de la zone de dessin.
 
 ```js
 const PLACES = ["En haut à gauche", "En haut", "En haut à droite", "À gauche", "Au centre", "À droite", "En ba
+```
+
+## TAM
+
+### TAM-01
+
+Outil Tampon : choix de l'endroit à copier, puis peinture. L'écart est gardé d'un trait à l'autre, sauf si on demande de repartir du même point.
+
+`app/web/tampon.js`
+
+```js
+export const TAMPON = {
+```
+
+### TAM-02
+
+Montre l'endroit copié pendant qu'on peint.
+
+`app/web/tampon.js`
+
+```js
+tracer(c) {
 ```
 
 ## TES
