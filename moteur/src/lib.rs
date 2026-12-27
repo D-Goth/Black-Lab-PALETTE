@@ -8,7 +8,7 @@ mod transformation;
 mod tuiles;
 mod zone;
 
-pub use document::{Calque, Document, Erreur, Vue, VueCalque};
+pub use document::{Calque, Document, Erreur, Pose, Vue, VueCalque};
 pub use fusion::Mode;
 pub use pinceau::Pinceau;
 pub use selection::Combinaison;

@@ -19,6 +19,7 @@ pub enum Format {
     Png,
     Jpeg,
     Webp,
+    Ora,
 }
 
 impl Format {
@@ -27,6 +28,7 @@ impl Format {
             Format::Png => &["png"],
             Format::Jpeg => &["jpg", "jpeg"],
             Format::Webp => &["webp"],
+            Format::Ora => &["ora"],
         }
     }
 
@@ -35,6 +37,7 @@ impl Format {
             Format::Png => "PNG",
             Format::Jpeg => "JPEG",
             Format::Webp => "WebP",
+            Format::Ora => "OpenRaster",
         }
     }
 }
@@ -106,17 +109,7 @@ pub fn ecrire(pixels: &[u8], l: u32, h: u32, format: Format, qualite: u8) -> Res
     let mut sortie = Vec::new();
     match format {
         Format::Png => {
-            let e = PngEncoder::new_with_quality(
-                &mut sortie,
-                CompressionType::Default,
-                FilterType::Adaptive,
-            );
-            if pixels.as_chunks::<4>().0.iter().all(|p| p[3] == 255) {
-                e.write_image(&sans_alpha(pixels), l, h, ExtendedColorType::Rgb8)
-            } else {
-                e.write_image(pixels, l, h, ExtendedColorType::Rgba8)
-            }
-            .map_err(systeme)?;
+            sortie = png(pixels, l, h, CompressionType::Default)?;
         }
         Format::Jpeg => JpegEncoder::new_with_quality(&mut sortie, qualite)
             .write_image(&sans_alpha(pixels), l, h, ExtendedColorType::Rgb8)
@@ -130,7 +123,25 @@ pub fn ecrire(pixels: &[u8], l: u32, h: u32, format: Format, qualite: u8) -> Res
                 .map_err(|e| Erreur::Systeme(format!("{e:?}")))?;
             sortie.extend_from_slice(&encodee);
         }
+        Format::Ora => return Err(Erreur::RienAEnregistrer),
     }
+    Ok(sortie)
+}
+
+// [IMG-07]
+pub fn png_rapide(pixels: &[u8], l: u32, h: u32) -> Resultat<Vec<u8>> {
+    png(pixels, l, h, CompressionType::Fast)
+}
+
+fn png(pixels: &[u8], l: u32, h: u32, compression: CompressionType) -> Resultat<Vec<u8>> {
+    let mut sortie = Vec::new();
+    let e = PngEncoder::new_with_quality(&mut sortie, compression, FilterType::Adaptive);
+    if pixels.as_chunks::<4>().0.iter().all(|p| p[3] == 255) {
+        e.write_image(&sans_alpha(pixels), l, h, ExtendedColorType::Rgb8)
+    } else {
+        e.write_image(pixels, l, h, ExtendedColorType::Rgba8)
+    }
+    .map_err(|e| Erreur::Systeme(e.to_string()))?;
     Ok(sortie)
 }
 

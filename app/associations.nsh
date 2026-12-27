@@ -30,6 +30,7 @@
   !insertmacro PAL_AJOUTER "jpg"
   !insertmacro PAL_AJOUTER "jpeg"
   !insertmacro PAL_AJOUTER "webp"
+  !insertmacro PAL_AJOUTER "ora"
   !insertmacro PAL_PREVENIR
 !macroend
 
@@ -38,6 +39,7 @@
   !insertmacro PAL_RETIRER "jpg"
   !insertmacro PAL_RETIRER "jpeg"
   !insertmacro PAL_RETIRER "webp"
+  !insertmacro PAL_RETIRER "ora"
   DeleteRegKey SHCTX "Software\Classes\${PAL_TYPE}"
   DeleteRegKey SHCTX "${PAL_APPLI}"
   DeleteRegValue SHCTX "Software\RegisteredApplications" "Black-Lab PALETTE"

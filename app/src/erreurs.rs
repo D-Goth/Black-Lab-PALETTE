@@ -9,7 +9,7 @@ pub enum Erreur {
     Introuvable,
     #[error("Droits insuffisants pour ce fichier ou ce dossier.")]
     Droits,
-    #[error("Ce fichier n'est pas une image PNG, JPEG ou WebP lisible.")]
+    #[error("Ce fichier n'est pas une image PNG, JPEG, WebP ou OpenRaster lisible.")]
     Illisible,
     #[error("Cette image est trop grande : la limite est de {0} pixels de côté et {1} mégapixels.")]
     TropGrande(u32, u64),

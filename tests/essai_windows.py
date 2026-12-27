@@ -24,8 +24,9 @@ image = pathlib.Path(tempfile.mkdtemp()) / "essai.png"
 Image.new("RGB", (900, 600), "white").save(image)
 subprocess.run([sys.argv[1], "/S"], check=True, timeout=180)
 installee = pathlib.Path(os.environ["LOCALAPPDATA"]) / "Black-Lab PALETTE" / "black-lab-palette.exe"
-with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Classes\.png\OpenWithProgids") as cle:
-    winreg.QueryValueEx(cle, "BlackLabPALETTE.Image")
+for fin in ("png", "ora"):
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, rf"Software\Classes\.{fin}\OpenWithProgids") as cle:
+        winreg.QueryValueEx(cle, "BlackLabPALETTE.Image")
 app = subprocess.Popen([str(installee), str(image)])
 try:
     time.sleep(25)

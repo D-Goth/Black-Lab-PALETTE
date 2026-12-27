@@ -5,6 +5,7 @@ mod erreurs;
 mod fichiers;
 mod images;
 mod maj;
+mod ora;
 mod polices;
 mod stockage;
 
@@ -97,8 +98,11 @@ fn lancer() -> tauri::Result<()> {
         .invoke_handler(tauri::generate_handler![
             commandes::demarrer,
             commandes::choisir_images,
+            commandes::lire_pile,
+            commandes::lire_calque,
             commandes::lire_image,
             commandes::preparer_export,
+            commandes::ajouter_calque,
             commandes::peser,
             commandes::oublier_export,
             commandes::enregistrer,

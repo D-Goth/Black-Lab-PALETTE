@@ -6,7 +6,7 @@ use crate::rendu::{Encours, fusionner, peindre};
 use crate::selection::{Combinaison, Selection};
 use crate::tuiles::{Cadre, Grille, OCTETS, Tuile, premultiplier, separer, tuile_decalee};
 use crate::zone::Recherche;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -65,6 +65,8 @@ pub enum Erreur {
     SansSelection,
     #[error("Mode de fusion inconnu.")]
     Mode,
+    #[error("Cette image a trop de calques pour la mémoire disponible.")]
+    Memoire,
 }
 
 type Resultat = Result<(), Erreur>;
@@ -91,8 +93,20 @@ pub struct Vue<'a> {
     etapes: Vec<&'a str>,
 }
 
+// [DOC-18]
+#[derive(Deserialize)]
+pub struct Pose {
+    pub nom: String,
+    pub x: isize,
+    pub y: isize,
+    pub visible: bool,
+    pub opacite: u8,
+    pub mode: String,
+}
+
 const ETAPES_MAX: usize = 200;
 const MEMOIRE_MAX: usize = 768 << 20;
+const PILE_MAX: usize = (3 << 30) / OCTETS;
 
 impl Document {
     // [DOC-05]
@@ -152,6 +166,94 @@ impl Document {
         };
         d.tout_salir();
         d
+    }
+
+    // [DOC-19]
+    pub fn pile(l: usize, h: usize, etape: &str) -> Document {
+        let mut d = Document::vide(l, h, "Fond", [0; 4], etape);
+        d.image.calques.clear();
+        d
+    }
+
+    pub fn empiler(&mut self, l: usize, h: usize, pixels: &[u8], pose: Pose) -> Resultat {
+        if l == 0 || h == 0 || pixels.len() != l * h * 4 {
+            return Err(Erreur::Taille);
+        }
+        let mode = Mode::lire(&pose.mode).ok_or(Erreur::Mode)?;
+        let (de, vers) = (Grille { l, h }, self.image.grille);
+        let source = de.decouper(pixels);
+        let place = |i| tuile_decalee(&source, de, vers, i, pose.x, pose.y, 4);
+        let calque = Calque {
+            id: self.identifiant(),
+            nom: pose.nom,
+            tuiles: (0..vers.total()).map(place).collect(),
+            visible: pose.visible,
+            opacite: pose.opacite,
+            mode,
+        };
+        self.image.calques.push(calque);
+        let tuiles = self.image.calques.iter().flat_map(|c| &c.tuiles);
+        if tuiles.flatten().count() > PILE_MAX {
+            return Err(Erreur::Memoire);
+        }
+        Ok(())
+    }
+
+    pub fn prete(&mut self, actif: usize) {
+        if self.image.calques.is_empty() {
+            let grille = self.image.grille;
+            let vide = Document::vide(grille.l, grille.h, "Fond", [0; 4], "");
+            self.image = vide.image;
+        }
+        self.image.actif = actif.min(self.image.calques.len() - 1);
+        self.etapes[0].image = self.image.clone();
+        self.tout_salir();
+    }
+
+    // [DOC-20]
+    pub fn cadre_calque(&self, n: usize) -> Option<Cadre> {
+        let g = self.image.grille;
+        let tuiles = &self.image.calques.get(n)?.tuiles;
+        let pleines = (0..g.total()).filter(|i| tuiles[*i].is_some());
+        let bords = pleines
+            .map(|i| g.cadre(i))
+            .map(|c| [c.x, c.y, c.x + c.l, c.y + c.h]);
+        let bords = bords
+            .reduce(|a, b| {
+                [
+                    a[0].min(b[0]),
+                    a[1].min(b[1]),
+                    a[2].max(b[2]),
+                    a[3].max(b[3]),
+                ]
+            })
+            .unwrap_or([0, 0, 1, 1]);
+        Some(Cadre {
+            x: bords[0],
+            y: bords[1],
+            l: bords[2] - bords[0],
+            h: bords[3] - bords[1],
+        })
+    }
+
+    pub fn pixels_calque(&self, n: usize) -> Vec<u8> {
+        let g = self.image.grille;
+        let Some(z) = self.cadre_calque(n) else {
+            return Vec::new();
+        };
+        let mut pixels = vec![0; z.l * z.h * 4];
+        for (i, t) in self.image.calques[n].tuiles.iter().enumerate() {
+            let Some(t) = t else { continue };
+            let c = g.cadre(i);
+            for y in 0..c.h {
+                let o = ((c.y - z.y + y) * z.l + c.x - z.x) * 4;
+                let cible = pixels[o..o + c.l * 4].as_chunks_mut::<4>().0;
+                for (d, s) in cible.iter_mut().zip(t[y * COTE * 4..].as_chunks::<4>().0) {
+                    *d = separer(*s);
+                }
+            }
+        }
+        pixels
     }
 
     pub fn tout_salir(&mut self) {
@@ -1024,6 +1126,54 @@ mod tests {
         assert!(d.aplatie() == pixels);
         assert!(Document::importer(l, h + 1, &pixels, "Fond", "Ouvrir").is_err());
         assert_eq!(d.vignette(None, 30, 27).len(), 30 * 27 * 4);
+    }
+
+    #[test]
+    fn les_calques_font_l_aller_retour() {
+        let pose = |x, y, mode: &str| Pose {
+            nom: "A".into(),
+            x,
+            y,
+            visible: true,
+            opacite: 90,
+            mode: mode.into(),
+        };
+        let pixels = (0..300 * 20)
+            .flat_map(|i| [(i % 251) as u8, (i % 83) as u8, 7, (i % 254) as u8 + 1])
+            .collect::<Vec<_>>();
+        let mut d = Document::pile(700, 600, "Ouverture");
+        d.empiler(300, 20, &pixels, pose(290, 400, "multiply"))
+            .unwrap();
+        d.empiler(300, 20, &pixels, pose(-9000, 0, "hue")).unwrap();
+        assert_eq!(
+            d.empiler(3, 2, &pixels, pose(0, 0, "hue")),
+            Err(Erreur::Taille)
+        );
+        assert_eq!(
+            d.empiler(300, 20, &pixels, pose(0, 0, "x")),
+            Err(Erreur::Mode)
+        );
+        d.prete(9);
+        assert_eq!(
+            (d.image.actif, d.vue().modifie, d.etapes.len()),
+            (1, false, 1)
+        );
+        let z = d.cadre_calque(0).unwrap();
+        assert_eq!((z.x, z.y, z.l, z.h), (256, 256, 444, 256));
+        assert_eq!(d.pixels_calque(1), [0; 4]);
+        let sortis = d.pixels_calque(0);
+        let mut e = Document::pile(700, 600, "Ouverture");
+        e.empiler(z.l, z.h, &sortis, pose(256, 256, "multiply"))
+            .unwrap();
+        e.prete(0);
+        assert!(e.pixels_calque(0) == sortis);
+        assert_eq!(e.aplatie(), {
+            d.image.calques.truncate(1);
+            d.aplatie()
+        });
+        let mut vide = Document::pile(5, 5, "Ouverture");
+        vide.prete(0);
+        assert_eq!(vide.image.calques.len(), 1);
     }
 
     #[test]

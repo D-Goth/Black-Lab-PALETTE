@@ -12,7 +12,7 @@ Un éditeur d'images et de photos léger pour Linux et Windows : simple à prend
 
 ## Ce qui fonctionne
 
-- **Fichiers** : ouvrir et enregistrer en PNG, JPEG et WebP, avec le poids du fichier affiché avant d'enregistrer. L'orientation des photos et leur profil de couleurs sont respectés à l'ouverture.
+- **Fichiers** : ouvrir et enregistrer en PNG, JPEG et WebP, ou en OpenRaster (`.ora`) pour garder les calques, avec le poids du fichier affiché avant d'enregistrer. L'orientation des photos et leur profil de couleurs sont respectés à l'ouverture.
 - **Sélection** : rectangle, ellipse, lasso et baguette magique, à combiner entre eux ; déplacement des pixels ou du contour.
 - **Dessin** : pinceau, gomme, crayon, pot de peinture et pipette, à la souris ou au stylet, avec la pression.
 - **Image** : recadrer, redimensionner, pivoter, retourner, changer la zone de dessin.

@@ -1,12 +1,12 @@
 import { $, S, CROIX, PLUS, attendre, boite, borne, champ, dire, el, erreur, invoquer, quand, signaler } from "./noyau.js";
-import { depuis, liberer, lireVue, vierge, vignette } from "./document.js";
+import { depuis, depuisPile, liberer, lireVue, vierge, vignette } from "./document.js";
 import { C } from "./couleurs.js";
 import { ajuster, limites, montrerZoom } from "./vue.js";
 import { abandonner } from "./outils.js";
 
 export const PLAFOND = { cote: 16384, pixels: 12e7 };
-const FORMATS = ["png", "jpeg", "webp"];
-const NOMS = { png: "PNG, sans perte", jpeg: "JPEG, pour les photos", webp: "WebP, pour le web" };
+const FORMATS = ["png", "jpeg", "webp", "ora"], EXTENSIONS = { png: "png", jpeg: "jpg", webp: "webp", ora: "ora" };
+const NOMS = { ora: "OpenRaster, garde les calques", png: "PNG, sans perte", jpeg: "JPEG, pour les photos", webp: "WebP, pour le web" };
 
 // [IMA-01]
 export const cote = () => Math.min(PLAFOND.cote, limites.cote);
@@ -43,6 +43,13 @@ export async function ouvrirFiches(fiches) {
     if (deja) { activer(deja); continue; }
     try {
       await occuper(`Ouverture de ${f.nom}…`, async () => {
+        const pile = await invoquer("lire_pile", { id: f.id });
+        if (pile) {
+          verifier(pile.l, pile.h);
+          ajouter(await depuisPile(f, pile, (n) => invoquer("lire_calque", { id: f.id, n })));
+          if (pile.avis.length) dire(`${f.nom} : ${pile.avis.join(" ; ")}.`);
+          return;
+        }
         const o = new Uint8Array(await invoquer("lire_image", { id: f.id })), v = new DataView(o.buffer, o.byteOffset + o.length - 12, 12), [l, h, q] = [0, 4, 8].map((i) => v.getUint32(i, true));
         verifier(l, h);
         ajouter(depuis(f, FORMATS[q], l, h, o.subarray(0, o.length - 12)));
@@ -100,19 +107,21 @@ async function ecrire(ailleurs) {
   if (!D || S.occupe || $("boite").open) return false;
   abandonner();
   try {
-    await occuper("Préparation de l'image…", async () => {
-      const pixels = D.page.aplatie(), corps = new Uint8Array(pixels.length + 8), v = new DataView(corps.buffer);
-      corps.set(pixels);
-      v.setUint32(pixels.length, D.l, true);
-      v.setUint32(pixels.length + 4, D.h, true);
-      await invoquer("preparer_export", corps);
-    });
-    const sur = !ailleurs && D.fichier !== null, plat = D.calques.length < 2;
-    let choix = { format: D.format ?? "png", qualite: D.qualite ?? 90 };
-    if (!sur || !(D.format === "png" || D.qualite) || !(plat || D.aplatir)) choix = await demander(D, choix, sur);
+    await occuper("Préparation de l'image…", () => invoquer("preparer_export", empaqueter(D.page.aplatie(), D.l, D.h)));
+    let sur = !ailleurs && D.fichier !== null, pile = null;
+    const plat = D.calques.length < 2, calques = () => (pile ??= envoyerCalques(D));
+    let choix = { format: D.format ?? (plat ? "png" : "ora"), qualite: D.qualite ?? 90 };
+    const pret = D.format === "ora" || ((D.format === "png" || D.qualite) && (plat || D.aplatir));
+    if (!sur || !pret) choix = await demander(D, choix, sur, calques);
+    if (choix === "ora") { sur = false; choix = { format: "ora", qualite: D.qualite ?? 90 }; }
     if (!choix) return false;
-    const fiche = await occuper("Enregistrement…", () => (sur ? invoquer("enregistrer", { id: D.fichier, ...choix }) : invoquer("enregistrer_sous", { propose: D.nom.replace(/\.(png|jpe?g|webp)$/i, "") + "." + { png: "png", jpeg: "jpg", webp: "webp" }[choix.format], presDe: D.fichier, ...choix })));
+    if (choix.format === "ora") await occuper("Préparation des calques…", calques);
+    const fiche = await occuper("Enregistrement…", () => (sur ? invoquer("enregistrer", { id: D.fichier, ...choix }) : invoquer("enregistrer_sous", { propose: D.nom.replace(/\.(png|jpe?g|webp|ora)$/i, "") + "." + EXTENSIONS[choix.format], presDe: D.fichier, ...choix })));
     if (!sur && !fiche) return false;
+    if (!sur && !plat && D.format === "ora" && choix.format !== "ora") {
+      dire(`${fiche.nom} exporté. Vos calques restent dans ${D.nom}.`);
+      return true;
+    }
     if (fiche) Object.assign(D, { fichier: fiche.id, nom: fiche.nom });
     Object.assign(D, choix, { aplatir: true });
     D.page.enregistre();
@@ -123,27 +132,47 @@ async function ecrire(ailleurs) {
   } catch (e) { erreur(e); return false; } finally { invoquer("oublier_export").catch(() => {}); }
 }
 
+// [ENR-03]
+function empaqueter(pixels, l, h, details = new Uint8Array()) {
+  const n = pixels.length, corps = new Uint8Array(n + 8 + (details.length && details.length + 4)), v = new DataView(corps.buffer);
+  corps.set(pixels);
+  v.setUint32(n, l, true);
+  v.setUint32(n + 4, h, true);
+  if (details.length) {
+    corps.set(details, n + 8);
+    v.setUint32(n + 8 + details.length, details.length, true);
+  }
+  return corps;
+}
+async function envoyerCalques(D) {
+  for (const [n, { nom, opacite, visible, mode }] of D.calques.entries()) {
+    const [x, y, l, h] = D.page.cadre_calque(n), details = { nom, opacite, visible, mode, x, y, actif: n === D.actif };
+    await invoquer("ajouter_calque", empaqueter(D.page.pixels_calque(n), l, h, new TextEncoder().encode(JSON.stringify(details))));
+  }
+}
+
 // [ENR-02]
-async function demander(D, { format, qualite }, sur) {
+async function demander(D, { format, qualite }, sur, calques) {
   const f = el("select", {}, ...FORMATS.map((value) => el("option", { value, textContent: NOMS[value] })));
   f.value = format;
   const q = el("input", { type: "range", min: 10, max: 100, value: qualite }), o = el("output"), taille = el("p"), avis = el("p"), rang = el("label", { className: "rang" }, "Qualité", o, q);
   let tour = 0;
   const peser = async () => {
     const n = ++tour;
-    rang.hidden = f.value === "png";
+    rang.hidden = f.value === "png" || f.value === "ora";
     o.textContent = q.value + " %";
     taille.textContent = "Poids du fichier : calcul…";
-    avis.textContent = [D.calques.length > 1 && "Les calques seront réunis dans le fichier. Ils restent séparés ici tant que l'image est ouverte.", f.value === "jpeg" && "Le JPEG n'a pas de transparence : les zones vides deviennent blanches."].filter(Boolean).join(" ");
+    avis.textContent = [f.value === "ora" ? "Pour reprendre votre travail plus tard. GIMP et Krita ouvrent aussi ce format." : D.calques.length > 1 && (sur ? "Les calques seront réunis dans le fichier. Ils restent séparés ici tant que l'image est ouverte." : "Les calques seront réunis dans le fichier. Pour les garder, choisissez OpenRaster."), f.value === "jpeg" && "Le JPEG n'a pas de transparence : les zones vides deviennent blanches."].filter(Boolean).join(" ");
     avis.hidden = !avis.textContent;
     await attendre(180);
     if (n !== tour) return;
-    try { const p = await invoquer("peser", { format: f.value, qualite: +q.value }); if (n === tour) taille.textContent = "Poids du fichier : " + poids(p); } catch (e) { if (n === tour) taille.textContent = String(e); }
+    try { if (f.value === "ora") await calques(); const p = await invoquer("peser", { format: f.value, qualite: +q.value }); if (n === tour) taille.textContent = "Poids du fichier : " + poids(p); } catch (e) { if (n === tour) taille.textContent = String(e); }
   };
   f.onchange = q.oninput = peser;
   peser();
-  const ok = await boite(sur ? `Enregistrer « ${D.nom} »` : "Enregistrer sous", [...(sur ? [] : [champ("Format", f)]), rang, taille, avis], [["Annuler", 0], [sur ? "Enregistrer" : "Choisir l'emplacement…", 1, 1]]);
+  const ok = await boite(sur ? `Enregistrer « ${D.nom} »` : "Enregistrer sous", [...(sur ? [] : [champ("Format", f)]), rang, taille, avis], [["Annuler", 0], ...(sur && D.calques.length > 1 ? [["Garder les calques…", 2]] : []), [sur ? "Enregistrer" : "Choisir l'emplacement…", 1, 1]]);
   tour++;
+  if (ok === 2) return "ora";
   return ok ? { format: f.value, qualite: borne(+q.value, 1, 100) } : null;
 }
 

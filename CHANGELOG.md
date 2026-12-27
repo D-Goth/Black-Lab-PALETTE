@@ -4,7 +4,7 @@
 
 Première version.
 
-- **Fichiers** : ouvrir et enregistrer en PNG, JPEG et WebP, avec le poids affiché avant d'enregistrer.
+- **Fichiers** : ouvrir et enregistrer en PNG, JPEG et WebP, ou en OpenRaster (`.ora`) pour garder les calques, avec le poids affiché avant d'enregistrer.
 - **Dessin** : pinceau, gomme, crayon, pot de peinture, pipette, avec la pression du stylet.
 - **Texte** : polices du système, gras, italique, souligné, barré, alignement et contour, sur un nouveau calque ou le calque actif.
 - **Sélection** : rectangle, ellipse, lasso, baguette magique, déplacement des pixels ou du contour.
@@ -15,4 +15,4 @@ Première version.
 - **Interface** : fenêtres flottantes ou ancrées, 4 thèmes, fonds d'écran, verre désactivable.
 - **Mises à jour** : vérification au démarrage, à désactiver dans les options. Rien ne s'installe sans votre accord.
 
-À savoir : les calques sont réunis dans le fichier enregistré, et un texte validé devient une image, qu'on ne peut plus réécrire.
+À savoir : le PNG, le JPEG et le WebP réunissent les calques, et un texte validé devient une image, qu'on ne peut plus réécrire.

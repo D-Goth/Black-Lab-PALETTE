@@ -263,6 +263,26 @@ Copie une image vers le presse-papiers, ou lit celle qui s'y trouve après avoir
 pub fn copier(presse: State<'_, Presse>, requete: Request<'_>) -> Resultat<()> {
 ```
 
+### COM-13
+
+Pile de calques d'un fichier OpenRaster, ou rien pour une image ordinaire. Les calques sont ensuite demandés un par un.
+
+`app/src/commandes.rs`
+
+```rust
+pub fn lire_pile(fichiers: State<'_, Fichiers>, id: usize) -> Resultat<Option<Pile>> {
+```
+
+### COM-14
+
+Reçoit un calque et le compresse aussitôt. Le corps contient les pixels, les dimensions, la description, puis sa longueur.
+
+`app/src/commandes.rs`
+
+```rust
+pub fn ajouter_calque(export: State<'_, Export>, requete: Request<'_>) -> Resultat<()> {
+```
+
 ## COU
 
 ### COU-01
@@ -569,6 +589,36 @@ Pose des pixels sur un nouveau calque ou sur le calque actif, sans toucher à la
 pub fn ecrire(
 ```
 
+### DOC-18
+
+Place et réglages d'un calque ajouté à une pile.
+
+`moteur/src/document.rs`
+
+```rust
+pub struct Pose {
+```
+
+### DOC-19
+
+Construit une image calque par calque, sans remplir l'historique. Au-delà de 3 Gio, l'ouverture est refusée.
+
+`moteur/src/document.rs`
+
+```rust
+pub fn pile(l: usize, h: usize, etape: &str) -> Document {
+```
+
+### DOC-20
+
+Zone utile d'un calque et ses pixels, pour ne pas enregistrer le vide.
+
+`moteur/src/document.rs`
+
+```rust
+pub fn cadre_calque(&self, n: usize) -> Option<Cadre> {
+```
+
 ## DOJ
 
 ### DOJ-01
@@ -630,7 +680,17 @@ Format, qualité et poids réel du fichier avant d'enregistrer.
 `app/web/fichiers.js`
 
 ```js
-async function demander(D, { format, qualite }, sur) {
+async function demander(D, { format, qualite }, sur, calques) {
+```
+
+### ENR-03
+
+Prépare les pixels et les réglages envoyés à l'application, calque par calque.
+
+`app/web/fichiers.js`
+
+```js
+function empaqueter(pixels, l, h, details = new Uint8Array()) {
 ```
 
 ## ERR
@@ -1053,6 +1113,16 @@ Pose l'image sur du blanc, pour les formats sans transparence.
 fn sans_alpha(pixels: &[u8]) -> Vec<u8> {
 ```
 
+### IMG-07
+
+PNG compressé vite, pour les calques d'un fichier de travail.
+
+`app/src/images.rs`
+
+```rust
+pub fn png_rapide(pixels: &[u8], l: u32, h: u32) -> Resultat<Vec<u8>> {
+```
+
 ## LIC
 
 ### LIC-01
@@ -1287,6 +1357,78 @@ Volet des options.
 function montrerOptions() {
 ```
 
+## ORA
+
+### ORA-01
+
+Calque et pile de calques d'un fichier OpenRaster, du bas vers le haut.
+
+`app/src/ora.rs`
+
+```rust
+pub struct Calque {
+```
+
+### ORA-02
+
+Correspondance entre nos modes de fusion et ceux d'OpenRaster. Un mode inconnu devient « Normal ».
+
+`app/src/ora.rs`
+
+```rust
+const MODES: [(&str, &str); 17] = [
+```
+
+### ORA-03
+
+Reconnaît le fichier à ses premiers octets, puis lit une entrée de l'archive avec une taille limite.
+
+`app/src/ora.rs`
+
+```rust
+pub fn reconnaitre(fichier: &mut (impl Read + Seek)) -> Resultat<bool> {
+```
+
+### ORA-04
+
+Lit la description des calques. Les groupes sont défaits, avec leur opacité et leur visibilité reportées sur chaque calque.
+
+`app/src/ora.rs`
+
+```rust
+pub fn pile<R: Read + Seek>(fichier: R) -> Resultat<Pile> {
+```
+
+### ORA-05
+
+Lit un seul calque, pour ne jamais garder toutes les images en mémoire.
+
+`app/src/ora.rs`
+
+```rust
+pub fn calque<R: Read + Seek>(fichier: R, n: usize) -> Resultat<RgbaImage> {
+```
+
+### ORA-06
+
+Écrit la description des calques.
+
+`app/src/ora.rs`
+
+```rust
+fn decrire(l: u32, h: u32, calques: &[(Calque, Vec<u8>)]) -> String {
+```
+
+### ORA-07
+
+Compose le fichier : type en premier, calques, image réunie et vignette, comme le demande le format.
+
+`app/src/ora.rs`
+
+```rust
+pub fn ecrire(pixels: &[u8], l: u32, h: u32, calques: &[(Calque, Vec<u8>)]) -> Resultat<Vec<u8>> {
+```
+
 ## OUT
 
 ### OUT-01
@@ -1479,6 +1621,26 @@ Pose le texte dessiné par l'interface.
 
 ```rust
 pub fn ecrire(
+```
+
+### PAG-15
+
+Ouverture d'une image à plusieurs calques.
+
+`page/src/lib.rs`
+
+```rust
+pub fn pile(l: usize, h: usize, etape: &str) -> Page {
+```
+
+### PAG-16
+
+Zone et pixels d'un calque, pour l'enregistrement.
+
+`page/src/lib.rs`
+
+```rust
+pub fn cadre_calque(&self, n: usize) -> Vec<u32> {
 ```
 
 ## PAL

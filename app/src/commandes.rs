@@ -1,8 +1,10 @@
 use crate::erreurs::{Erreur, Resultat};
 use crate::fichiers::{Fiche, Fichiers, nom};
 use crate::images::{self, Format};
+use crate::ora::{self, Calque, Pile};
 use crate::stockage;
 use serde::Serialize;
+use std::fs::File;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use tauri::ipc::{InvokeBody, Request, Response};
@@ -57,7 +59,7 @@ pub fn choisir_images(fenetre: WebviewWindow, fichiers: State<'_, Fichiers>) -> 
         .file()
         .set_parent(&fenetre)
         .set_title("Ouvrir une image")
-        .add_filter("Images", &["png", "jpg", "jpeg", "webp"])
+        .add_filter("Images", &["png", "jpg", "jpeg", "webp", "ora"])
         .blocking_pick_files()
         .unwrap_or_default();
     let chemins = choisis
@@ -81,6 +83,27 @@ pub fn lire_image(fichiers: State<'_, Fichiers>, id: usize) -> Resultat<Response
     Ok(Response::new(sortie))
 }
 
+// [COM-13]
+#[tauri::command(async)]
+pub fn lire_pile(fichiers: State<'_, Fichiers>, id: usize) -> Resultat<Option<Pile>> {
+    let mut fichier = File::open(fichiers.chemin(id)?)?;
+    if !ora::reconnaitre(&mut fichier)? {
+        return Ok(None);
+    }
+    ora::pile(fichier).map(Some)
+}
+
+#[tauri::command(async)]
+pub fn lire_calque(fichiers: State<'_, Fichiers>, id: usize, n: usize) -> Resultat<Response> {
+    let image = ora::calque(File::open(fichiers.chemin(id)?)?, n)?;
+    let (l, h) = image.dimensions();
+    let mut sortie = image.into_raw();
+    for v in [l, h] {
+        sortie.extend(v.to_le_bytes());
+    }
+    Ok(Response::new(sortie))
+}
+
 // [COM-05]
 #[derive(Default)]
 pub struct Export(Mutex<Option<Arc<Attente>>>);
@@ -91,6 +114,7 @@ struct Attente {
     l: u32,
     h: u32,
     pixels: Vec<u8>,
+    calques: Mutex<Vec<(Calque, Vec<u8>)>>,
     encodee: Mutex<Option<Encodee>>,
 }
 
@@ -109,11 +133,16 @@ impl Export {
         let mut encodee = a.encodee.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some((f, q, octets)) = &*encodee
             && *f == format
-            && (*q == qualite || format == Format::Png)
+            && (*q == qualite || matches!(format, Format::Png | Format::Ora))
         {
             return Ok(octets.clone());
         }
-        let octets = Arc::new(images::ecrire(&a.pixels, a.l, a.h, format, qualite)?);
+        let octets = Arc::new(if format == Format::Ora {
+            let calques = a.calques.lock().unwrap_or_else(PoisonError::into_inner);
+            ora::ecrire(&a.pixels, a.l, a.h, &calques)?
+        } else {
+            images::ecrire(&a.pixels, a.l, a.h, format, qualite)?
+        });
         *encodee = Some((format, qualite, octets.clone()));
         Ok(octets)
     }
@@ -122,21 +151,46 @@ impl Export {
 // [COM-07]
 #[tauri::command(async)]
 pub fn preparer_export(export: State<'_, Export>, requete: Request<'_>) -> Resultat<()> {
-    let (l, h, pixels) = lire_corps(&requete)?;
+    let (l, h, pixels) = lire_corps(corps(&requete)?)?;
     *export.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(Attente {
         l,
         h,
-        pixels,
+        pixels: pixels.to_vec(),
+        calques: Mutex::default(),
         encodee: Mutex::default(),
     }));
     Ok(())
 }
 
-fn lire_corps(requete: &Request<'_>) -> Resultat<(u32, u32, Vec<u8>)> {
-    let refus = || Erreur::Systeme("image incomplète".into());
-    let InvokeBody::Raw(octets) = requete.body() else {
-        return Err(refus());
-    };
+// [COM-14]
+#[tauri::command(async)]
+pub fn ajouter_calque(export: State<'_, Export>, requete: Request<'_>) -> Resultat<()> {
+    let (octets, taille) = corps(&requete)?.split_last_chunk::<4>().ok_or_else(refus)?;
+    let debut = octets
+        .len()
+        .checked_sub(u32::from_le_bytes(*taille) as usize);
+    let (image, details) = octets.split_at(debut.ok_or_else(refus)?);
+    let calque = serde_json::from_slice(details)?;
+    let (l, h, pixels) = lire_corps(image)?;
+    let png = images::png_rapide(pixels, l, h)?;
+    let a = export.attente()?;
+    let mut calques = a.calques.lock().unwrap_or_else(PoisonError::into_inner);
+    calques.push((calque, png));
+    Ok(())
+}
+
+fn refus() -> Erreur {
+    Erreur::Systeme("image incomplète".into())
+}
+
+fn corps<'a>(requete: &'a Request<'_>) -> Resultat<&'a [u8]> {
+    match requete.body() {
+        InvokeBody::Raw(octets) => Ok(octets),
+        InvokeBody::Json(_) => Err(refus()),
+    }
+}
+
+fn lire_corps(octets: &[u8]) -> Resultat<(u32, u32, &[u8])> {
     let (pixels, taille) = octets.split_last_chunk::<8>().ok_or_else(refus)?;
     let [a, b, c, d, e, f, g, i] = *taille;
     let l = u32::from_le_bytes([a, b, c, d]);
@@ -145,7 +199,7 @@ fn lire_corps(requete: &Request<'_>) -> Resultat<(u32, u32, Vec<u8>)> {
     if pixels.len() as u64 != u64::from(l) * u64::from(h) * 4 {
         return Err(refus());
     }
-    Ok((l, h, pixels.to_vec()))
+    Ok((l, h, pixels))
 }
 
 // [COM-11]
@@ -169,7 +223,7 @@ impl Presse {
 // [COM-12]
 #[tauri::command(async)]
 pub fn copier(presse: State<'_, Presse>, requete: Request<'_>) -> Resultat<()> {
-    let (l, h, pixels) = lire_corps(&requete)?;
+    let (l, h, pixels) = lire_corps(corps(&requete)?)?;
     presse.avec(|p| {
         p.set_image(arboard::ImageData {
             width: l as usize,
@@ -277,6 +331,7 @@ mod tests {
             ("a.JPEG", Format::Jpeg, "a.JPEG"),
             ("a.v2", Format::Webp, "a.v2.webp"),
             ("a.png", Format::Jpeg, "a.png.jpg"),
+            ("a.b", Format::Ora, "a.b.ora"),
         ] {
             assert_eq!(completer(donne.into(), format), PathBuf::from(attendu));
         }

@@ -15,6 +15,9 @@ function simuler() {
   const reponses = {
     demarrer: () => ({ version: "test", reglages: T.reglages, fichiers: [], cote_max: 16384, pixels_max: 12e7 }),
     choisir_images: () => [{ id: 0, nom: "photo.jpg" }],
+    lire_pile: ({ id }) => (id === 3 ? T.pile : null),
+    lire_calque: ({ n }) => T.envois[n].slice(0, T.envois[n].length - T.pile.calques[n].long).buffer,
+    ajouter_calque: (c) => { const n = new DataView(c.buffer).getUint32(c.length - 4, true); (T.envois ??= []).push(c.slice()); (T.details ??= []).push({ long: n + 4, ...JSON.parse(new TextDecoder().decode(c.subarray(c.length - 4 - n, c.length - 4))) }); },
     lire_image: ({ id }) => (id ? Promise.reject("Illisible") : image(3000, 2000)),
     preparer_export: (c) => { T.corps = c.length; },
     peser: ({ qualite }) => qualite * 12345,
@@ -170,6 +173,39 @@ function simuler() {
     await p.evaluate(() => T.ecoute.ouvrir({ payload: [{ id: 9, nom: "cassee.png" }] }));
     await p.waitForFunction(() => /cassee/.test(document.querySelector("#message").textContent));
     assert(!(await p.isVisible("#attente")));
+  });
+  essai("garder les calques en OpenRaster", async (p) => {
+    await p.keyboard.press("Control+o");
+    await p.waitForSelector(".onglet.on");
+    await p.keyboard.press("Control+Shift+n");
+    await trait(p);
+    await p.selectOption("#kmode", "multiply").catch(() => {});
+    await p.keyboard.press("Control+s");
+    await p.click("#boite button:has-text('Garder les calques')");
+    await p.waitForFunction(() => document.querySelector(".onglet").textContent === "photo.ora");
+    await p.waitForSelector(".onglet:not(.sale)");
+    const d = await p.evaluate(() => T.details);
+    assert.equal(d.length, 2);
+    assert.deepEqual([d[0].nom, d[0].x, d[0].y, d[1].actif], ["Fond", 0, 0, true]);
+    assert(d[1].x > 0);
+    const avant = await p.evaluate(async () => { const { S } = await import("./noyau.js"); return Array.from(S.D.page.vignette(undefined, 60, 40)).join(); });
+    await p.evaluate(() => { T.pile = { l: 3000, h: 2000, actif: 0, calques: T.details, avis: ["les groupes de calques ont été défaits"] }; T.ecoute.ouvrir({ payload: [{ id: 3, nom: "travail.ora" }] }); });
+    await p.waitForFunction(() => /travail/.test(document.querySelector(".onglet.on")?.textContent));
+    assert.equal(await p.locator(".calque").count(), 2);
+    assert.match(await p.textContent("#message"), /groupes/);
+    assert.equal(await p.evaluate(async () => { const { S } = await import("./noyau.js"); return Array.from(S.D.page.vignette(undefined, 60, 40)).join(); }), avant);
+    assert(!(await p.isVisible(".onglet.on.sale")));
+    await trait(p, 0, 60);
+    await p.keyboard.press("Control+Shift+S");
+    await p.selectOption("#boite select", "png");
+    await photo(p, "ora");
+    await p.click("#boite .fort");
+    await p.waitForFunction(() => /exporté/.test(document.querySelector("#message").textContent));
+    assert.match(await p.textContent(".onglet.on"), /travail\.ora/);
+    assert(await p.isVisible(".onglet.on.sale"));
+    await p.keyboard.press("Control+s");
+    await p.waitForFunction(() => !document.querySelector(".onglet.on.sale"));
+    assert(!(await p.isVisible("#boite")));
   });
   essai("fermer demande confirmation", async (p) => {
     await neuve(p);

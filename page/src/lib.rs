@@ -40,6 +40,35 @@ impl Page {
         })
     }
 
+    // [PAG-15]
+    pub fn pile(l: usize, h: usize, etape: &str) -> Page {
+        Page {
+            document: Document::pile(l.max(1), h.max(1), etape),
+            sortie: Vec::new(),
+        }
+    }
+
+    pub fn empiler(&mut self, l: usize, h: usize, pixels: &[u8], pose: &str) -> Resultat {
+        let pose = serde_json::from_str(pose).map_err(|e| e.to_string())?;
+        self.document.empiler(l, h, pixels, pose).map_err(dire)
+    }
+
+    pub fn prete(&mut self, actif: usize) {
+        self.document.prete(actif);
+    }
+
+    // [PAG-16]
+    pub fn cadre_calque(&self, n: usize) -> Vec<u32> {
+        let c = self.document.cadre_calque(n);
+        c.map_or_else(Vec::new, |c| {
+            [c.x, c.y, c.l, c.h].map(|v| v as u32).to_vec()
+        })
+    }
+
+    pub fn pixels_calque(&self, n: usize) -> Vec<u8> {
+        self.document.pixels_calque(n)
+    }
+
     // [PAG-02]
     pub fn vue(&self) -> Result<String, String> {
         serde_json::to_string(&self.document.vue()).map_err(|e| e.to_string())
