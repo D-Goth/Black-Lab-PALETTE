@@ -539,6 +539,31 @@ mod tests {
     }
 
     #[test]
+    fn peindre_au_milieu_de_la_pile_vaut_le_resultat_final() {
+        let mut d = blanche(600, 400);
+        for (nom, mode) in [("A", "multiply"), ("B", "source-over"), ("C", "difference")] {
+            d.ajouter(nom, "Ajouter");
+            trait_(&mut d, ROUGE, &[[50.0, 200.0, 1.0], [500.0, 220.0, 1.0]]);
+            d.fondre(mode, "Mode").unwrap();
+            d.opacite(170, Some("Opacité"));
+        }
+        for actif in [2, 1, 3] {
+            d.choisir(actif);
+            let mut image = complet(&mut d);
+            let bleu = Pinceau {
+                couleur: [20, 60, 240, 200],
+                ..ROUGE
+            };
+            d.commencer(bleu, [100.0, 180.0, 1.0]).unwrap();
+            appliquer(&mut d, &mut image);
+            d.vers([450.0, 300.0, 1.0]);
+            appliquer(&mut d, &mut image);
+            d.finir("Pinceau");
+            assert!(image == complet(&mut d), "calque {actif}");
+        }
+    }
+
+    #[test]
     fn annuler_ne_redessine_que_le_necessaire() {
         let mut d = blanche(2000, 2000);
         complet(&mut d);
