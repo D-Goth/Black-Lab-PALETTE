@@ -89,8 +89,8 @@ try:
     if noirs < 400000:
         sys.exit(f"Les couleurs ne sont pas inversées ({noirs} pixels noirs).")
     pyautogui.press("g")
-    pyautogui.moveTo(l * 0.47, h * 0.4)
-    pyautogui.dragTo(l * 0.53, h * 0.4, duration=1, button="left")
+    pyautogui.moveTo(l * 0.47, h * 0.5)
+    pyautogui.dragTo(l * 0.53, h * 0.5, duration=1, button="left")
     time.sleep(1)
     photo("degrade")
     pyautogui.press("enter")
@@ -100,9 +100,9 @@ try:
     if gauche != (0, 0, 0) or droite != (255, 255, 255):
         sys.exit(f"Le dégradé n'est pas dans le fichier enregistré ({gauche}, {droite}).")
     pyautogui.press("l")
-    pyautogui.click(l * 0.56, h * 0.4, button="right")
+    pyautogui.click(l * 0.56, h * 0.5, button="right")
     time.sleep(1)
-    pyautogui.moveTo(l * 0.44, h * 0.45)
+    pyautogui.moveTo(l * 0.44, h * 0.5)
     pyautogui.dragRel(0, h * 0.05, duration=1, button="left")
     time.sleep(1)
     photo("tampon")
