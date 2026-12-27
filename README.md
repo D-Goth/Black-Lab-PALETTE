@@ -1,3 +1,5 @@
+<img src="icones/logo.png" alt="" width="128">
+
 # Black-Lab P.A.L.E.T.T.E.
 
 **Photo And Layer Editing Tool for Touch-up & Export**

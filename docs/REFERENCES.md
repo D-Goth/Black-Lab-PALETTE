@@ -147,6 +147,28 @@ Ouvre une image d'essai avec le moteur choisi.
 async function ouvrir() {
 ```
 
+## ICO
+
+### ICO-01
+
+Version resserrée du logo, sans le cadre ni les repères, pour rester lisible en petit.
+
+`scripts/icones.py`
+
+```python
+cote = 420
+```
+
+### ICO-02
+
+Choisit la version resserrée jusqu'à 48 pixels, le logo complet au-delà.
+
+`scripts/icones.py`
+
+```python
+def taille(n):
+```
+
 ## MES
 
 ### MES-01

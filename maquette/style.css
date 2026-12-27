@@ -41,7 +41,7 @@ output{color:var(--soft);font-variant-numeric:tabular-nums}
 /* [STY-03] */
 #barre{grid-column:1/-1;display:flex;align-items:center;gap:2px;padding:0 6px 0 14px}
 #barre b{flex:none;font-weight:600;font-size:15px;margin-right:8px;display:flex;align-items:center;gap:9px;white-space:nowrap}
-#barre b svg{width:22px;height:22px;color:var(--acc);stroke-width:1.4}
+#barre b img{width:28px;height:28px;margin:0 -3px 0 -6px}
 #barre button{height:34px;display:flex;align-items:center;gap:7px}
 #menus{display:flex;margin-right:6px;overflow-x:auto;scrollbar-width:none}
 #menus button{padding:0 9px;flex:none}

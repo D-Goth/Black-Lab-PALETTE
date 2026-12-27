@@ -188,6 +188,7 @@ async function lancer() {
       $("mode").value = mode;
       await ouvrir();
       charges.push([mode, E.chargement]);
+      await attendre(300);
       for (const taille of [40, 200, 600]) {
         $("direct").textContent = `Test en cours : ${mode === "page" ? "Rust dans la page" : "Rust à côté de la page"}, pinceau de ${taille} px`;
         const m = await mesurerTrait(taille);
