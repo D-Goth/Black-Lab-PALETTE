@@ -4,7 +4,7 @@ members = ["moteur", "page", "app"]
 default-members = ["moteur", "page", "app"]
 
 [workspace.package]
-version = "0.0.2"
+version = "0.0.3"
 edition = "2024"
 license = "GPL-3.0-only"
 publish = false

@@ -1,20 +1,23 @@
 import { $, MODES, S, O, ic, el, appuye, borne, erreur, signaler, quand } from "./noyau.js";
-import { couleurDe, lireVue } from "./document.js";
+import { agir, couleurDe } from "./document.js";
 import { choisirCouleur, versHex } from "./couleurs.js";
 import { glisser, rafraichir, zoomer } from "./vue.js";
 import { fermerVolets } from "./menus.js";
+import { BAGUETTE, COMBINER, ETENDUE, SEAU, SOURCE, TIRE, TRACE } from "./selection.js";
+import { recadrer } from "./image.js";
 
 const dessus = $("dessus"), scene = $("scene");
 
 // [OUT-01]
-const REGLAGES = { taille: ["Taille", 1, 1000, "px"], durete: ["Dureté", 0, 100, "%"], opacite: ["Opacité", 1, 100, "%"], espacement: ["Espacement", 1, 200, "%"], fusion: ["Fusion", MODES] };
-const DEPART = { pinceau: { taille: 28, durete: 75, espacement: 15, fusion: "source-over" }, gomme: { taille: 40, durete: 75, opacite: 100, espacement: 15 }, crayon: { taille: 1, fusion: "source-over" } };
+const REGLAGES = { taille: ["Taille", 1, 1000, "px"], durete: ["Dureté", 0, 100, "%"], opacite: ["Opacité", 1, 100, "%"], espacement: ["Espacement", 1, 200, "%"], fusion: ["Fusion", MODES], mode: ["Sélection", COMBINER], tolerance: ["Tolérance", 0, 100, "%"], etendue: ["Étendue", ETENDUE], source: ["Couleurs lues dans", SOURCE] };
+const DEPART = { selection: { mode: "remplacer" }, baguette: { mode: "remplacer", tolerance: 20, etendue: "voisine", source: "calque" }, seau: { tolerance: 20, etendue: "voisine", source: "calque", fusion: "source-over" }, pinceau: { taille: 28, durete: 75, espacement: 15, fusion: "source-over" }, gomme: { taille: 40, durete: 75, opacite: 100, espacement: 15 }, crayon: { taille: 1, fusion: "source-over" } };
 export const R = structuredClone(DEPART);
 export function relireOutils() {
   for (const [o, regles] of Object.entries(DEPART)) for (const k of Object.keys(regles)) {
     const v = O.outils?.[o]?.[k], [, a, b] = REGLAGES[k];
     if (typeof a === "object" ? Object.hasOwn(a, v) : Number.isFinite(v) && v >= a && v <= b) R[o][k] = v;
   }
+  R.selection.mode = R.baguette.mode = "remplacer";
   O.outils = R;
 }
 
@@ -24,7 +27,12 @@ const TRAIT = (cle, nom, plus = {}) => ({
   debut(p, e) {
     const r = R[cle], c = plus.efface ? Math.round(r.opacite * 2.55) : couleurDe(e.button);
     S.D.page.commencer(r.taille, (r.durete ?? 100) / 100, (r.espacement ?? 10) / 100, c, plus.efface ? "destination-out" : r.fusion, !!plus.pixels, p.x, p.y, p.pression);
-    return { trait: true, nom, points: [] };
+    return {
+      points: [],
+      avance() { if (this.points.length) S.D.page.vers(new Float32Array(this.points)); this.points = []; },
+      abandonne() { S.D.page.abandonner(); },
+      finit() { agir((q) => q.finir(nom)); },
+    };
   },
   bouge(g, p) { g.points.push(p.x, p.y, p.pression); },
 });
@@ -32,9 +40,16 @@ const clicSeul = { debut: () => null };
 
 // [OUT-03]
 export const OUTILS = {
+  rectangle: { nom: "Sélection rectangulaire", touche: "S", ic: '<path d="M4 7.500V6a2 2 0 0 1 2-2h1.500M11 4h2M16.500 4H18a2 2 0 0 1 2 2v1.500M20 11v2M20 16.500V18a2 2 0 0 1-2 2h-1.500M13 20h-2M7.500 20H6a2 2 0 0 1-2-2v-1.500M4 13v-2"/>', aide: "Glissez pour sélectionner. Maj : carré. Ctrl : ajouter. Clic droit : retirer.", cle: "selection", ...TRACE("rectangle", "Sélection rectangulaire") },
+  deplacer: { nom: "Déplacer les pixels", touche: "M", ic: '<path d="M12 3v18M3 12h18M9.500 5.500 12 3l2.500 2.500M9.500 18.500 12 21l2.500-2.500M5.500 9.500 3 12l2.500 2.500M18.500 9.500 21 12l-2.500 2.500"/>', aide: "Glissez pour déplacer la sélection, ou tout le calque. Ctrl : copie. Flèches : au pixel près.", curseur: "move", ...TIRE(true, "Déplacer les pixels") },
+  lasso: { nom: "Lasso", touche: "S", ic: '<path d="M7 16.500C4.500 15.300 3 13.300 3 11c0-3.900 4-7 9-7s9 3.100 9 7-4 7-9 7c-.8 0-1.500-.1-2.200-.2"/><circle cx="8" cy="16.500" r="2"/><path d="M8 18.500c0 1.500-.8 2.500-2.500 3"/>', aide: "Entourez une zone à main levée. Ctrl : ajouter. Clic droit : retirer.", cle: "selection", ...TRACE(null, "Lasso") },
+  contour: { nom: "Déplacer la sélection", touche: "M", ic: '<path d="M4 9V6a2 2 0 0 1 2-2h3M4 13v2M13 4h2M19 4a1 1 0 0 1 1 1v3M6 20a2 2 0 0 1-2-2"/><path d="M15 10.500v9M10.500 15h9M13.500 12l1.500-1.500 1.500 1.500M13.500 18l1.500 1.500 1.500-1.500M12 13.500 10.500 15l1.500 1.500M18 13.500l1.500 1.500-1.500 1.500"/>', aide: "Déplace le contour, sans toucher à l'image. Flèches : au pixel près.", curseur: "move", ...TIRE(false, "Déplacer la sélection") },
+  ellipse: { nom: "Sélection elliptique", touche: "S", ic: '<ellipse cx="12" cy="12" rx="9" ry="7.500" stroke-dasharray="3.200 2.600"/>', aide: "Glissez pour sélectionner. Maj : cercle. Ctrl : ajouter. Clic droit : retirer.", cle: "selection", ...TRACE("ellipse", "Sélection elliptique") },
   zoom: { nom: "Zoom", touche: "Z", ic: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="m20.500 20.500-5-5M10.500 8v5M8 10.500h5"/>', aide: "Clic pour agrandir, clic droit pour réduire. Partout : Ctrl + molette.",
     debut(p, e, v) { zoomer(S.D.z * (e.button === 2 || e.altKey ? 1 / 1.5 : 1.5), v.x, v.y); return null; } },
+  baguette: { nom: "Baguette magique", touche: "W", ic: '<path d="M4 20 14 10M12.500 8.500l3 3M17 3v4M15 5h4M20 11v3M18.500 12.500h3M9 4v2.500M7.800 5.200h2.500"/>', aide: "Clic : sélectionne les couleurs proches. Ctrl : ajouter. Clic droit : retirer.", ...BAGUETTE },
   main: { nom: "Main", touche: "H", ic: '<path d="M7 12V6.500a1.500 1.500 0 0 1 3 0V11M10 10.500v-6a1.500 1.500 0 0 1 3 0v6M13 10.500V6a1.500 1.500 0 0 1 3 0v6M16 9.500a1.500 1.500 0 0 1 3 0V15a6 6 0 0 1-6 6h-1c-2.500 0-4-1.200-5-3l-3-5a1.500 1.500 0 0 1 2.600-1.500L7 13"/>', aide: "Glissez pour vous déplacer dans l'image. Raccourci : Espace.", ...clicSeul },
+  seau: { nom: "Pot de peinture", touche: "F", ic: '<path d="m10.500 4.500 8 8-6.500 6.500a2 2 0 0 1-2.800 0L4 13.800A2 2 0 0 1 4 11zM8 2l3.500 3.500M3.600 12.500h14.900M20.500 15.500s1.500 2 1.500 3.200a1.500 1.500 0 0 1-3 0c0-1.200 1.500-3.200 1.500-3.200z"/>', aide: "Remplit la zone touchée. Clic gauche : couleur principale. Clic droit : secondaire.", ...SEAU },
   pinceau: { nom: "Pinceau", touche: "B", rond: true, ic: '<path d="M20 4 11 13M11 13l-2.500-.5C6 12.500 5 14.500 5 16.500c0 1.500-.8 2.500-2 3 4 1.200 8.500.2 8.500-3.500z"/>', aide: "Clic gauche : couleur principale. Clic droit : secondaire. Crochets [ ] : taille.", ...TRAIT("pinceau", "Pinceau") },
   gomme: { nom: "Gomme", touche: "E", rond: true, ic: '<path d="m8.500 20-5-5a1.500 1.500 0 0 1 0-2L13 3.500a1.500 1.500 0 0 1 2 0l5.500 5.500a1.500 1.500 0 0 1 0 2L11.500 20zM20 20H8.500M8.500 8l7.500 7.500"/>', aide: "Efface jusqu'à la transparence. Crochets [ ] : taille.", ...TRAIT("gomme", "Gomme", { efface: true }) },
   crayon: { nom: "Crayon", touche: "P", rond: true, ic: '<path d="m4 20 1-4.500L16.500 4a2 2 0 0 1 3 0l.5.500a2 2 0 0 1 0 3L8.500 19z M14.500 6l3.500 3.500"/>', aide: "Dessine des pixels nets, sans adoucir les bords.", ...TRAIT("crayon", "Crayon", { pixels: true }) },
@@ -57,7 +72,7 @@ export function choisirOutil(o) {
   montrerReglages();
   rafraichir();
 }
-const poserCurseur = () => { dessus.style.cursor = !S.D ? "default" : S.geste?.main ? "grabbing" : S.espace ? "grab" : { main: "grab", zoom: "zoom-in" }[S.outil] ?? (OUTILS[S.outil].rond ? "none" : "crosshair"); };
+const poserCurseur = () => { dessus.style.cursor = !S.D ? "default" : S.geste?.main ? "grabbing" : S.espace ? "grab" : { main: "grab", zoom: "zoom-in" }[S.outil] ?? OUTILS[S.outil].curseur ?? (OUTILS[S.outil].rond ? "none" : "crosshair"); };
 quand("document", poserCurseur);
 for (const [o, d] of Object.entries(OUTILS)) {
   const b = el("button", { innerHTML: ic(d.ic), title: d.nom + (d.touche ? ` (${d.touche})` : ""), ariaLabel: d.nom, onclick: () => choisirOutil(o) });
@@ -67,8 +82,8 @@ for (const [o, d] of Object.entries(OUTILS)) {
 
 // [OUT-05]
 function montrerReglages() {
-  const r = R[S.outil] ?? {};
-  $("reglages").replaceChildren(el("strong", { textContent: OUTILS[S.outil].nom }), ...Object.keys(r).map((k) => {
+  const o = OUTILS[S.outil], r = R[o.cle ?? S.outil] ?? {};
+  $("reglages").replaceChildren(el("strong", { textContent: o.nom }), ...Object.keys(r).map((k) => {
     const [nom, a, b, u] = REGLAGES[k], changer = (v) => { r[k] = v; signaler("garder"); rafraichir(); };
     if (typeof a === "object") return el("label", {}, nom, el("select", { onchange: (e) => changer(e.target.value) }, ...Object.entries(a).map(([v, t]) => el("option", { value: v, textContent: t, selected: r[k] === v }))));
     const large = b >= 1000, vers = (v) => (large ? Math.sqrt((v - a) / (b - a)) * 100 : v), de = (v) => (large ? Math.round(a + (b - a) * (v / 100) ** 2) : +v);
@@ -77,11 +92,11 @@ function montrerReglages() {
     o.oninput = () => { if (o.value !== "") { changer(borne(Math.round(+o.value), a, b)); i.value = vers(r[k]); } };
     o.onblur = () => (o.value = r[k]);
     return el("label", {}, nom, i, o);
-  }));
+  }), ...(r.mode ? [el("button", { className: "contour", textContent: "Recadrer", title: "Recadrer selon la sélection (Ctrl+Maj+X)", onclick: () => S.D && !S.occupe && recadrer() })] : []));
 }
 export function grossir(sens) {
   const r = R[S.outil];
-  if (!r) return;
+  if (!r?.taille) return;
   r.taille = borne(Math.round(r.taille * (sens > 0 ? 1.18 : 0.85) + sens * 0.5), 1, 1000);
   signaler("garder");
   montrerReglages();
@@ -95,30 +110,21 @@ const lieu = (e) => { const b = scene.getBoundingClientRect(); return { x: e.cli
 const versImage = (e) => { const v = lieu(e), D = S.D; return { x: (v.x - D.x) / D.z, y: (v.y - D.y) / D.z, pression: e.pointerType === "pen" && e.pressure ? borne(e.pressure * 1.1, 0.05, 1) : 1 }; };
 
 // [GES-02]
-function avancer(g) {
-  if (!g?.trait || !g.points.length) return;
-  S.D.page.vers(new Float32Array(g.points));
-  g.points = [];
-}
-quand("image", () => avancer(S.geste));
+quand("image", () => S.geste?.avance?.());
 export function abandonner() {
   const g = S.geste;
   if (!g) return;
   S.geste = null;
-  if (g.trait) S.D.page.abandonner();
+  g.abandonne?.();
   poserCurseur();
   rafraichir();
 }
 function terminer() {
   const g = S.geste;
   if (!g) return;
-  avancer(g);
+  g.avance?.();
   S.geste = null;
-  if (g.trait) {
-    S.D.page.finir(g.nom);
-    lireVue(S.D);
-    signaler("document");
-  }
+  g.finit?.();
   poserCurseur();
   rafraichir();
 }
@@ -163,7 +169,7 @@ dessus.onpointermove = (e) => {
     g.main = v;
   } else if (g) {
     const suite = e.getCoalescedEvents?.() ?? [];
-    for (const q of suite.length ? suite : [e]) OUTILS[S.outil].bouge(g, versImage(q));
+    for (const q of suite.length ? suite : [e]) OUTILS[S.outil].bouge(g, versImage(q), e, lieu(q));
   }
   const p = (S.curseur = versImage(e));
   $("position").textContent = p.x >= 0 && p.y >= 0 && p.x < S.D.l && p.y < S.D.h ? `${Math.floor(p.x)}, ${Math.floor(p.y)}` : "";
@@ -187,4 +193,12 @@ export function espacer(v) {
   S.espace = v;
   poserCurseur();
   rafraichir();
+}
+export function flecher(dx, dy) {
+  if (!S.D || S.geste || S.occupe) return;
+  OUTILS[S.outil].fleche?.(dx, dy);
+}
+export function choisirParTouche(t) {
+  const l = Object.keys(OUTILS).filter((o) => OUTILS[o].touche === t);
+  choisirOutil(l[(l.indexOf(S.outil) + 1) % l.length]);
 }

@@ -122,6 +122,17 @@ impl Export {
 // [COM-07]
 #[tauri::command(async)]
 pub fn preparer_export(export: State<'_, Export>, requete: Request<'_>) -> Resultat<()> {
+    let (l, h, pixels) = lire_corps(&requete)?;
+    *export.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(Attente {
+        l,
+        h,
+        pixels,
+        encodee: Mutex::default(),
+    }));
+    Ok(())
+}
+
+fn lire_corps(requete: &Request<'_>) -> Resultat<(u32, u32, Vec<u8>)> {
     let refus = || Erreur::Systeme("image incomplète".into());
     let InvokeBody::Raw(octets) = requete.body() else {
         return Err(refus());
@@ -134,13 +145,50 @@ pub fn preparer_export(export: State<'_, Export>, requete: Request<'_>) -> Resul
     if pixels.len() as u64 != u64::from(l) * u64::from(h) * 4 {
         return Err(refus());
     }
-    *export.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(Attente {
-        l,
-        h,
-        pixels: pixels.to_vec(),
-        encodee: Mutex::default(),
-    }));
-    Ok(())
+    Ok((l, h, pixels.to_vec()))
+}
+
+// [COM-11]
+#[derive(Default)]
+pub struct Presse(Mutex<Option<arboard::Clipboard>>);
+
+impl Presse {
+    fn avec<T>(
+        &self,
+        f: impl FnOnce(&mut arboard::Clipboard) -> Result<T, arboard::Error>,
+    ) -> Resultat<T> {
+        let mut presse = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let ouvert = match presse.take() {
+            Some(p) => p,
+            None => arboard::Clipboard::new()?,
+        };
+        Ok(f(presse.insert(ouvert))?)
+    }
+}
+
+// [COM-12]
+#[tauri::command(async)]
+pub fn copier(presse: State<'_, Presse>, requete: Request<'_>) -> Resultat<()> {
+    let (l, h, pixels) = lire_corps(&requete)?;
+    presse.avec(|p| {
+        p.set_image(arboard::ImageData {
+            width: l as usize,
+            height: h as usize,
+            bytes: pixels.into(),
+        })
+    })
+}
+
+#[tauri::command(async)]
+pub fn coller(presse: State<'_, Presse>) -> Resultat<Response> {
+    let image = presse.avec(arboard::Clipboard::get_image)?;
+    let (l, h) = (image.width as u32, image.height as u32);
+    images::verifier(l, h)?;
+    let mut sortie = image.bytes.into_owned();
+    for v in [l, h] {
+        sortie.extend(v.to_le_bytes());
+    }
+    Ok(Response::new(sortie))
 }
 
 #[tauri::command(async)]

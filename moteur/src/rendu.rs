@@ -1,18 +1,29 @@
 use crate::COTE;
+use crate::deplacement::Flottant;
 use crate::document::{Calque, Document};
 use crate::fusion::fondre;
 use crate::pinceau::Trait;
-use crate::tuiles::{Cadre, separer};
+use crate::selection::Selection;
+use crate::tuiles::{Cadre, mul, separer};
 
 // [REN-01]
 fn ligne(tuile: &[u8], o: usize, l: usize) -> &[[u8; 4]] {
     tuile[o * 4..(o + l) * 4].as_chunks::<4>().0
 }
 
+// [REN-09]
+#[derive(Clone, Copy)]
+pub struct Encours<'a> {
+    pub actif: usize,
+    pub trace: Option<&'a Trait>,
+    pub flottant: Option<&'a Flottant>,
+    pub selection: Option<&'a Selection>,
+}
+
 // [REN-02]
 pub fn composer(
     calques: &[Calque],
-    trace: Option<(usize, &Trait)>,
+    encours: Option<Encours>,
     i: usize,
     cadre: Cadre,
     sortie: &mut [[u8; 4]],
@@ -20,23 +31,30 @@ pub fn composer(
     let (dx, dy) = (cadre.x % COTE, cadre.y % COTE);
     let mut tampon = vec![[0; 4]; cadre.l];
     for (n, calque) in calques.iter().enumerate().filter(|(_, c)| c.visible) {
-        let tuile = calque.tuiles[i].as_ref();
-        let encours = trace
-            .filter(|(actif, _)| *actif == n)
-            .and_then(|(_, t)| Some((t.couverture(i)?, t)));
-        if tuile.is_none() && encours.is_none() {
+        let encours = encours.filter(|e| e.actif == n);
+        let deplacee = encours.and_then(|e| e.flottant).map(|f| f.tuile(i));
+        let tuile = deplacee.as_ref().unwrap_or(&calque.tuiles[i]).as_ref();
+        let trace = encours.and_then(|e| {
+            let masque = match e.selection {
+                Some(s) => Some(s.tuiles[i].as_ref()?),
+                None => None,
+            };
+            Some((e.trace?.couverture(i)?, masque, e.trace?))
+        });
+        if tuile.is_none() && trace.is_none() {
             continue;
         }
         let force = u32::from(calque.opacite);
         for (y, cible) in sortie.chunks_exact_mut(cadre.l).enumerate() {
             let o = (dy + y) * COTE + dx;
             let source = tuile.map(|t| ligne(t, o, cadre.l));
-            if let Some((couverture, t)) = encours {
+            if let Some((couverture, masque, t)) = trace {
                 match source {
                     Some(s) => tampon.copy_from_slice(s),
                     None => tampon.fill([0; 4]),
                 }
-                peindre(&mut tampon, &couverture[o..o + cadre.l], t);
+                let masque = masque.map(|m| &m[o..o + cadre.l]);
+                peindre(&mut tampon, &couverture[o..o + cadre.l], masque, t);
                 fondre(cible, tampon.iter().map(|p| (*p, 255)), force, calque.mode);
             } else if let Some(s) = source {
                 fondre(cible, s.iter().map(|p| (*p, 255)), force, calque.mode);
@@ -46,14 +64,16 @@ pub fn composer(
 }
 
 // [REN-03]
-pub fn peindre(pixels: &mut [[u8; 4]], couverture: &[u8], t: &Trait) {
+pub fn peindre(pixels: &mut [[u8; 4]], couverture: &[u8], masque: Option<&[u8]>, t: &Trait) {
     let couleur = t.couleur();
-    fondre(
-        pixels,
-        couverture.iter().map(|c| (couleur, u32::from(*c))),
-        t.force(),
-        t.mode(),
-    );
+    let source = couverture.iter().map(|c| (couleur, u32::from(*c)));
+    match masque {
+        Some(m) => {
+            let source = source.zip(m).map(|((p, c), m)| (p, mul(c, u32::from(*m))));
+            fondre(pixels, source, t.force(), t.mode());
+        }
+        None => fondre(pixels, source, t.force(), t.mode()),
+    }
 }
 
 impl Document {
@@ -77,9 +97,42 @@ impl Document {
                 let debut = sortie.len();
                 sortie.resize(debut + cadre.l * cadre.h * 4, 0);
                 let zone = sortie[debut..].as_chunks_mut::<4>().0;
-                composer(&self.image.calques, self.trace(), i, cadre, zone);
+                composer(&self.image.calques, self.encours(), i, cadre, zone);
                 nombre += 1;
             }
+        }
+        nombre
+    }
+
+    // [REN-10]
+    pub fn rendre_masque(&mut self, sortie: &mut Vec<u8>, limite: usize) -> usize {
+        sortie.clear();
+        let mut nombre = 0;
+        for i in 0..self.masque_sale.len() {
+            if nombre == limite {
+                break;
+            }
+            if !std::mem::take(&mut self.masque_sale[i]) {
+                continue;
+            }
+            let c = self.image.grille.cadre(i);
+            for v in [c.x, c.y, c.l, c.h] {
+                sortie.extend_from_slice(&(v as u32).to_le_bytes());
+            }
+            let masque = match self.flottant.as_ref().filter(|_| self.tire) {
+                Some(f) => f.masque(i),
+                None => {
+                    let s = self.image.selection.as_ref();
+                    s.and_then(|s| s.tuiles[i].clone())
+                }
+            };
+            match masque {
+                Some(m) => (0..c.h).for_each(|y| {
+                    sortie.extend_from_slice(&m[y * COTE..y * COTE + c.l]);
+                }),
+                None => sortie.resize(sortie.len() + c.l * c.h, 0),
+            }
+            nombre += 1;
         }
         nombre
     }

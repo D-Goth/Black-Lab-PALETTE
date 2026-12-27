@@ -1,7 +1,8 @@
 import { $, S, O, borne, etroit, quand, signaler } from "./noyau.js";
-import { transferer } from "./document.js";
+import { transferer, transfererMasque } from "./document.js";
 import { marges } from "./fenetres.js";
 import { OUTILS } from "./outils.js";
+import { tracerContour } from "./selection.js";
 
 const toile = $("vue"), dessus = $("dessus"), scene = $("scene");
 let gl = null, U = {}, dpr = 1, demande = false, fond = [0.169, 0.169, 0.169];
@@ -13,7 +14,8 @@ uniform vec4 cadre; out vec2 uv;
 void main(){ vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1); uv=c; gl_Position=vec4(cadre.xy+c*cadre.zw,0.,1.); }`;
 const POINTS = `#version 300 es
 precision highp float; precision highp int;
-uniform sampler2D image; uniform vec2 taille; uniform float zoom; uniform float damier; in vec2 uv; out vec4 sortie;
+uniform sampler2D image; uniform sampler2D masque; uniform float fourmis; uniform vec2 taille; uniform float zoom; uniform float damier; in vec2 uv; out vec4 sortie;
+bool pris(vec2 p){ return all(greaterThanEqual(p,vec2(0.)))&&all(lessThan(p,vec2(1.)))&&texelFetch(masque,ivec2(p*taille),0).r>=.5; }
 void main(){
   vec4 c=vec4(0.);
   if(zoom>=2.) c=texelFetch(image,ivec2(clamp(uv*taille,vec2(0.),taille-1.)),0);
@@ -26,6 +28,11 @@ void main(){
   vec2 q=floor(gl_FragCoord.xy/damier);
   float d=mod(q.x+q.y,2.)<.5?.725:.561;
   sortie=vec4(c.rgb+d*(1.-c.a),1.);
+  if(fourmis>=0.&&pris(uv)){
+    float e=damier/8.; vec2 t=e/(taille*zoom);
+    if(!(pris(uv+vec2(t.x,0.))&&pris(uv-vec2(t.x,0.))&&pris(uv+vec2(0.,t.y))&&pris(uv-vec2(0.,t.y))))
+      sortie=vec4(vec3(step(4.,mod((gl_FragCoord.x+gl_FragCoord.y)/e+fourmis,8.))),1.);
+  }
 }`;
 export function preparer() {
   gl = toile.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "high-performance" });
@@ -42,7 +49,8 @@ export function preparer() {
   gl.attachShader(p, nuanceur(gl.FRAGMENT_SHADER, POINTS));
   gl.linkProgram(p);
   gl.useProgram(p);
-  for (const u of ["cadre", "taille", "zoom", "damier"]) U[u] = gl.getUniformLocation(p, u);
+  for (const u of ["cadre", "taille", "zoom", "damier", "masque", "fourmis"]) U[u] = gl.getUniformLocation(p, u);
+  gl.uniform1i(U.masque, 1);
   gl.bindVertexArray(gl.createVertexArray());
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   limites.cote = gl.getParameter(gl.MAX_TEXTURE_SIZE);
@@ -51,31 +59,54 @@ export function preparer() {
 // [VUE-02]
 toile.addEventListener("webglcontextlost", (e) => { e.preventDefault(); gl = null; });
 toile.addEventListener("webglcontextrestored", () => {
-  for (const d of S.docs) { d.texture = null; d.page.salir(); }
+  for (const d of S.docs) { d.texture = d.masque = null; d.page.salir(); }
   preparer();
   rafraichir();
 });
-export function oublier(d) { if (gl && d.texture) gl.deleteTexture(d.texture); d.texture = null; }
+export function oublier(d) { for (const k of ["texture", "masque"]) { if (gl && d[k]) gl.deleteTexture(d[k]); d[k] = null; } }
 
 // [VUE-03]
 function texturer(d) {
   if (d.texture && d.tl === d.l && d.th === d.h) return gl.bindTexture(gl.TEXTURE_2D, d.texture);
   oublier(d);
-  d.texture = gl.createTexture();
-  Object.assign(d, { tl: d.l, th: d.h });
-  gl.bindTexture(gl.TEXTURE_2D, d.texture);
-  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, d.l, d.h);
-  for (const [k, v] of [["MIN_FILTER", "LINEAR"], ["MAG_FILTER", "LINEAR"], ["WRAP_S", "CLAMP_TO_EDGE"], ["WRAP_T", "CLAMP_TO_EDGE"]]) gl.texParameteri(gl.TEXTURE_2D, gl["TEXTURE_" + k], gl[v]);
+  Object.assign(d, { texture: creer(d, gl.RGBA8, "LINEAR"), tl: d.l, th: d.h });
 }
-function envoyer(octets) {
+function creer(d, format, filtre) {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, format, d.l, d.h);
+  for (const [k, v] of [["MIN_FILTER", filtre], ["MAG_FILTER", filtre], ["WRAP_S", "CLAMP_TO_EDGE"], ["WRAP_T", "CLAMP_TO_EDGE"]]) gl.texParameteri(gl.TEXTURE_2D, gl["TEXTURE_" + k], gl[v]);
+  return t;
+}
+const envoyer = (octets) => ranger(octets, gl.RGBA, 4);
+function ranger(octets, format, n) {
   const v = new DataView(octets.buffer, octets.byteOffset, octets.length);
   for (let o = 0; o < octets.length;) {
     const [x, y, l, h] = [0, 4, 8, 12].map((i) => v.getUint32(o + i, true));
     o += 16;
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, l, h, gl.RGBA, gl.UNSIGNED_BYTE, octets, o);
-    o += l * h * 4;
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, l, h, format, gl.UNSIGNED_BYTE, octets, o);
+    o += l * h * n;
   }
 }
+
+// [VUE-08]
+const calme = matchMedia("(prefers-reduced-motion:reduce)");
+let marche = 0;
+function masquer(d) {
+  if (!d.selection) {
+    if (d.masque) gl.deleteTexture(d.masque);
+    d.masque = null;
+    return -1;
+  }
+  gl.activeTexture(gl.TEXTURE1);
+  if (d.masque) gl.bindTexture(gl.TEXTURE_2D, d.masque);
+  else { d.masque = creer(d, gl.R8, "NEAREST"); d.page.salir_masque(); }
+  transfererMasque(d, (o) => ranger(o, gl.RED, 1));
+  gl.activeTexture(gl.TEXTURE0);
+  if (!marche && !calme.matches && document.hasFocus()) marche = setTimeout(() => { marche = 0; rafraichir(); }, 120);
+  return calme.matches ? 0 : (performance.now() / 60) % 8;
+}
+addEventListener("focus", () => rafraichir());
 const zoneVisible = (d) => {
   const x = borne(Math.floor(-d.x / d.z), 0, d.l), y = borne(Math.floor(-d.y / d.z), 0, d.h);
   return [x, y, borne(Math.ceil((scene.clientWidth - d.x) / d.z), 0, d.l) - x, borne(Math.ceil((scene.clientHeight - d.y) / d.z), 0, d.h) - y];
@@ -98,6 +129,7 @@ function peindre() {
       gl.uniform2f(U.taille, D.l, D.h);
       gl.uniform1f(U.zoom, D.z * dpr);
       gl.uniform1f(U.damier, 8 * dpr);
+      gl.uniform1f(U.fourmis, masquer(D));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       if (reste) rafraichir();
     }
@@ -130,6 +162,7 @@ function superposer() {
     for (let i = y; i <= y + h; i++) { c.moveTo(D.x + x * D.z, D.y + i * D.z); c.lineTo(D.x + (x + l) * D.z, D.y + i * D.z); }
     c.stroke();
   }
+  tracerContour(c, dpr);
   const o = OUTILS[S.outil], p = S.curseur;
   if (p && o.rond && !S.espace && !S.geste?.main) {
     const r = (o.taille() / 2) * D.z, x = D.x + p.x * D.z, y = D.y + p.y * D.z;
@@ -187,6 +220,7 @@ export function zoomer(z, px = scene.clientWidth / 2, py = scene.clientHeight / 
   D.x = px - ((px - D.x) * z) / D.z;
   D.y = py - ((py - D.y) * z) / D.z;
   D.z = z;
+  if (Number.isInteger(z)) for (const k of ["x", "y"]) D[k] = Math.round(D[k] * dpr) / dpr;
   D.ajuste = false;
   retenir();
   montrerZoom();

@@ -5,7 +5,7 @@ import tempfile
 import time
 
 import pyautogui
-from PIL import Image
+from PIL import Image, ImageGrab
 
 RACINE = pathlib.Path(__file__).resolve().parent.parent
 CAPTURES = RACINE / "captures"
@@ -31,6 +31,16 @@ try:
     pyautogui.dragRel(l * 0.1, h * 0.05, duration=1, button="left")
     time.sleep(1)
     photo("trait")
+    pyautogui.press("f5")
+    time.sleep(3)
+    pyautogui.hotkey("ctrl", "a")
+    time.sleep(1)
+    photo("selection")
+    pyautogui.hotkey("ctrl", "c")
+    time.sleep(3)
+    copie = ImageGrab.grabclipboard()
+    if getattr(copie, "size", None) != (900, 600):
+        sys.exit(f"La copie n'est pas dans le presse-papiers : {copie}")
     pyautogui.hotkey("ctrl", "s")
     time.sleep(5)
     photo("enregistrement")

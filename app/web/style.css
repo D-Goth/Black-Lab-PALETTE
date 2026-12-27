@@ -218,6 +218,10 @@ output{color:var(--soft);font-variant-numeric:tabular-nums}
 .rang input[type=range]{grid-column:1/-1;width:100%}
 .rang input[type=color]{width:44px;height:28px;padding:0;border:0;background:none}
 .rangee{width:100%;margin-top:12px;height:38px}
+.ancres{display:grid;grid-template-columns:repeat(3,26px);gap:3px;margin-left:auto}
+.ancres button{height:26px;padding:0;border:1px solid var(--line);border-radius:6px}
+.ancres button[aria-pressed=true]{background:var(--acc)}
+#zsel:empty{display:none}
 .pied-page{margin:16px 0 0;font-size:13px;color:var(--soft);text-align:center}
 .grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .grille button{padding:0;overflow:hidden;border:2px solid var(--line);text-align:left;border-radius:10px}
@@ -260,4 +264,5 @@ dialog input[type=number]{width:120px}
 #droite .verre{--op:93%}
 #aide,#zoom,#bfens{display:none}
 #bpanneaux{display:flex!important}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

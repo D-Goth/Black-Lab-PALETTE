@@ -1,4 +1,4 @@
-use moteur::{Cadre, Document, Erreur, Mode, Pinceau};
+use moteur::{Cadre, Combinaison, Document, Erreur, Mode, Pinceau, Recherche, Sens};
 use wasm_bindgen::prelude::*;
 
 // [PAG-01]
@@ -104,6 +104,15 @@ impl Page {
         self.document.tout_salir();
     }
 
+    // [PAG-08]
+    pub fn rendre_masque(&mut self, limite: usize) -> usize {
+        self.document.rendre_masque(&mut self.sortie, limite)
+    }
+
+    pub fn salir_masque(&mut self) {
+        self.document.salir_masque();
+    }
+
     // [PAG-05]
     pub fn couleur(&self, x: usize, y: usize) -> Option<Vec<u8>> {
         self.document.couleur(x, y).map(Vec::from)
@@ -169,6 +178,150 @@ impl Page {
     pub fn opacite(&mut self, opacite: u8, etape: Option<String>) {
         self.document.opacite(opacite, etape.as_deref());
     }
+
+    // [PAG-09]
+    pub fn selectionner(&mut self, points: &[f32], mode: &str, etape: &str) {
+        let points = points.as_chunks::<2>().0;
+        let points = points.iter().map(|[x, y]| {
+            let [x, y, _] = borner([*x, *y, 1.0]);
+            [x, y]
+        });
+        self.document
+            .selectionner(&points.collect::<Vec<_>>(), Combinaison::lire(mode), etape);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn baguette(
+        &mut self,
+        x: usize,
+        y: usize,
+        tolerance: u8,
+        contigu: bool,
+        image: bool,
+        mode: &str,
+        etape: &str,
+    ) {
+        let r = Recherche {
+            x,
+            y,
+            tolerance,
+            contigu,
+            image,
+        };
+        self.document.baguette(r, Combinaison::lire(mode), etape);
+    }
+
+    pub fn tout_selectionner(&mut self, etape: &str) {
+        self.document.tout_selectionner(etape);
+    }
+
+    pub fn deselectionner(&mut self, etape: &str) {
+        self.document.deselectionner(etape);
+    }
+
+    pub fn inverser(&mut self, etape: &str) {
+        self.document.inverser(etape);
+    }
+
+    // [PAG-10]
+    pub fn saisir(&mut self, pixels: bool, copie: bool) -> Resultat {
+        self.document.saisir(pixels, copie).map_err(dire)
+    }
+
+    pub fn tirer(&mut self, dx: i32, dy: i32) {
+        let borne = |v: i32| v.clamp(-64_000, 64_000) as isize;
+        self.document.tirer(borne(dx), borne(dy));
+    }
+
+    pub fn lacher(&mut self, etape: &str, clavier: bool) {
+        self.document.lacher(etape, clavier);
+    }
+
+    // [PAG-11]
+    #[allow(clippy::too_many_arguments)]
+    pub fn remplir(
+        &mut self,
+        x: usize,
+        y: usize,
+        tolerance: u8,
+        contigu: bool,
+        image: bool,
+        teinte: u32,
+        mode: &str,
+        etape: &str,
+    ) -> Resultat {
+        let r = Recherche {
+            x,
+            y,
+            tolerance,
+            contigu,
+            image,
+        };
+        let mode = Mode::lire(mode).ok_or(Erreur::Mode).map_err(dire)?;
+        self.document
+            .remplir(r, couleur(teinte), mode, etape)
+            .map_err(dire)
+    }
+
+    pub fn remplir_selection(&mut self, teinte: u32, etape: &str) -> Resultat {
+        self.document
+            .remplir_selection(couleur(teinte), etape)
+            .map_err(dire)
+    }
+
+    pub fn effacer(&mut self, etape: &str) -> Resultat {
+        self.document.effacer(etape).map_err(dire)
+    }
+
+    // [PAG-12]
+    pub fn extraire(&self, fusion: bool) -> Option<Vec<u8>> {
+        let (c, mut pixels) = self.document.extraire(fusion)?;
+        for v in [c.x, c.y, c.l, c.h] {
+            pixels.extend((v as u32).to_le_bytes());
+        }
+        Some(pixels)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn coller(
+        &mut self,
+        l: usize,
+        h: usize,
+        pixels: &[u8],
+        x: i32,
+        y: i32,
+        nom: &str,
+        etape: &str,
+    ) -> Resultat {
+        self.document
+            .coller((l, h), pixels, (x as isize, y as isize), nom, etape)
+            .map_err(dire)
+    }
+
+    // [PAG-13]
+    pub fn recadrer(&mut self, x: i32, y: i32, l: usize, h: usize, etape: &str) -> Resultat {
+        self.document
+            .recadrer(x as isize, y as isize, l, h, etape)
+            .map_err(dire)
+    }
+
+    pub fn redimensionner(&mut self, l: usize, h: usize, net: bool, etape: &str) -> Resultat {
+        self.document.redimensionner(l, h, net, etape).map_err(dire)
+    }
+
+    pub fn tourner(&mut self, sens: &str, etape: &str) -> Resultat {
+        self.document.tourner(lire_sens(sens)?, etape).map_err(dire)
+    }
+
+    pub fn retourner_calque(&mut self, sens: &str, etape: &str) -> Resultat {
+        self.document
+            .retourner_calque(lire_sens(sens)?, etape)
+            .map_err(dire)
+    }
+}
+
+fn lire_sens(sens: &str) -> Result<Sens, String> {
+    Sens::lire(sens).ok_or_else(|| "Sens inconnu.".into())
 }
 
 // [PAG-07]

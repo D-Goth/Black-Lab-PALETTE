@@ -13,7 +13,10 @@ Un éditeur d'images et de photos léger pour Linux et Windows, dans l'esprit de
 ## Ce qui fonctionne
 
 - **Fichiers** : ouvrir et enregistrer en PNG, JPEG et WebP, avec le poids du fichier affiché avant d'enregistrer. L'orientation des photos et leur profil de couleurs sont respectés à l'ouverture.
-- **Dessin** : pinceau, gomme, crayon et pipette, à la souris ou au stylet, avec la pression.
+- **Sélection** : rectangle, ellipse, lasso et baguette magique, à combiner entre eux ; déplacement des pixels ou du contour.
+- **Dessin** : pinceau, gomme, crayon, pot de peinture et pipette, à la souris ou au stylet, avec la pression.
+- **Image** : recadrer, redimensionner, pivoter, retourner, changer la zone de dessin.
+- **Presse-papiers** : copier et coller, y compris avec les autres applications.
 - **Calques** : opacité, 17 modes de fusion, ordre, fusion et aplatissement.
 - **Historique** : jusqu'à 200 étapes, avec retour direct à l'une d'elles.
 - **Grandes images** : jusqu'à 120 mégapixels, selon la carte graphique.
@@ -23,7 +26,7 @@ Les métadonnées des photos (date, lieu, appareil) ne sont pas recopiées dans 
 
 ## Prévu
 
-- Sélections, déplacement, remplissage, recadrage et texte
+- Texte
 - Réglages de couleurs, flous et autres effets, déjà présents dans la [maquette](maquette)
 - Lecture des fichiers PSD, à l'étude
 

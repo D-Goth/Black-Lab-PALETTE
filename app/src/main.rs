@@ -73,6 +73,7 @@ fn lancer() -> tauri::Result<()> {
             app.manage(fichiers);
             app.manage(attente);
             app.manage(commandes::Export::default());
+            app.manage(commandes::Presse::default());
             app.manage(Lieux {
                 reglages: config.join("reglages.json"),
             });
@@ -100,6 +101,8 @@ fn lancer() -> tauri::Result<()> {
             commandes::enregistrer,
             commandes::enregistrer_sous,
             commandes::garder_reglages,
+            commandes::copier,
+            commandes::coller,
         ])
         .run(tauri::generate_context!())
 }

@@ -1,7 +1,11 @@
-use crate::fusion::Mode;
+use crate::COTE;
+use crate::deplacement::{Flottant, masquer};
+use crate::fusion::{Mode, fondre};
 use crate::pinceau::{Pinceau, Trait};
-use crate::rendu::{fusionner, peindre};
-use crate::tuiles::{Cadre, Grille, OCTETS, Tuile, premultiplier};
+use crate::rendu::{Encours, fusionner, peindre};
+use crate::selection::{Combinaison, Selection};
+use crate::tuiles::{Cadre, Grille, OCTETS, Tuile, premultiplier, separer, tuile_decalee};
+use crate::zone::Recherche;
 use serde::Serialize;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -23,10 +27,12 @@ pub(crate) struct Image {
     pub grille: Grille,
     pub calques: Vec<Calque>,
     pub actif: usize,
+    pub selection: Option<Rc<Selection>>,
 }
 
-struct Etape {
-    id: u32,
+pub(crate) struct Etape {
+    pub(crate) id: u32,
+    contenu: u32,
     nom: String,
     image: Image,
 }
@@ -35,9 +41,12 @@ struct Etape {
 pub struct Document {
     pub(crate) image: Image,
     pub(crate) sales: Vec<Option<Cadre>>,
+    pub(crate) masque_sale: Vec<bool>,
+    pub(crate) flottant: Option<Flottant>,
+    pub(crate) tire: bool,
     trace: Option<Trait>,
-    etapes: Vec<Etape>,
-    position: usize,
+    pub(crate) etapes: Vec<Etape>,
+    pub(crate) position: usize,
     enregistree: u32,
     numero: u32,
 }
@@ -52,6 +61,8 @@ pub enum Erreur {
     RienDessous,
     #[error("Ce calque est masqué. Affichez-le pour le modifier.")]
     Masque,
+    #[error("Faites d'abord une sélection.")]
+    SansSelection,
     #[error("Mode de fusion inconnu.")]
     Mode,
 }
@@ -75,6 +86,7 @@ pub struct Vue<'a> {
     actif: usize,
     modifie: bool,
     position: usize,
+    selection: Option<Cadre>,
     calques: Vec<VueCalque<'a>>,
     etapes: Vec<&'a str>,
 }
@@ -119,12 +131,17 @@ impl Document {
                 mode: Mode::Normal,
             }],
             actif: 0,
+            selection: None,
         };
         let mut d = Document {
             sales: Vec::new(),
+            masque_sale: Vec::new(),
+            flottant: None,
+            tire: false,
             trace: None,
             etapes: vec![Etape {
                 id: 1,
+                contenu: 1,
                 nom: etape.into(),
                 image: image.clone(),
             }],
@@ -140,6 +157,7 @@ impl Document {
     pub fn tout_salir(&mut self) {
         let g = self.image.grille;
         self.sales = (0..g.total()).map(|i| Some(g.cadre(i))).collect();
+        self.masque_sale = vec![true; g.total()];
     }
 
     pub fn taille(&self) -> (usize, usize) {
@@ -151,8 +169,9 @@ impl Document {
             l: self.image.grille.l,
             h: self.image.grille.h,
             actif: self.image.actif,
-            modifie: self.etapes[self.position].id != self.enregistree,
+            modifie: self.etapes[self.position].contenu != self.enregistree,
             position: self.position,
+            selection: self.image.selection.as_ref().map(|s| s.cadre),
             calques: self
                 .image
                 .calques
@@ -175,7 +194,7 @@ impl Document {
     }
 
     // [DOC-06]
-    fn remplacer(&mut self, image: Image) {
+    pub(crate) fn remplacer(&mut self, image: Image) {
         let avant = std::mem::replace(&mut self.image, image);
         if avant.grille != self.image.grille {
             self.tout_salir();
@@ -185,15 +204,22 @@ impl Document {
             if !empreinte(&avant, i).eq(empreinte(&self.image, i)) {
                 self.sales[i] = Some(self.image.grille.cadre(i));
             }
+            self.masque_sale[i] |= masque(&avant, i) != masque(&self.image, i);
         }
     }
 
     // [DOC-07]
-    fn inscrire(&mut self, nom: &str) {
+    pub(crate) fn inscrire(&mut self, nom: &str, change: bool) {
         let id = self.identifiant();
+        let contenu = if change {
+            id
+        } else {
+            self.etapes[self.position].contenu
+        };
         self.etapes.truncate(self.position + 1);
         self.etapes.push(Etape {
             id,
+            contenu,
             nom: nom.into(),
             image: self.image.clone(),
         });
@@ -201,15 +227,28 @@ impl Document {
         self.position = self.etapes.len() - 1;
     }
 
+    pub fn salir_masque(&mut self) {
+        self.masque_sale.fill(true);
+    }
+
+    pub(crate) fn reculer(&mut self) {
+        self.position = self.position.saturating_sub(1);
+    }
+
     // [DOC-08]
     fn elaguer(&mut self, memoire: usize) {
         let mut vues = HashSet::new();
+        let mut masques = HashSet::new();
         let mut gardees = 0;
         for etape in self.etapes.iter().rev() {
             for tuile in etape.image.calques.iter().flat_map(|c| &c.tuiles).flatten() {
                 vues.insert(Rc::as_ptr(tuile));
             }
-            if gardees > 1 && (gardees == ETAPES_MAX || vues.len() * OCTETS > memoire) {
+            if let Some(s) = &etape.image.selection {
+                masques.extend(s.tuiles.iter().flatten().map(Rc::as_ptr));
+            }
+            let poids = vues.len() * OCTETS + masques.len() * COTE * COTE;
+            if gardees > 1 && (gardees == ETAPES_MAX || poids > memoire) {
                 break;
             }
             gardees += 1;
@@ -221,12 +260,16 @@ impl Document {
         self.finir_trait();
         let mut image = self.image.clone();
         f(&mut image);
+        self.poser(image, etape);
+    }
+
+    pub(crate) fn poser(&mut self, image: Image, etape: &str) {
         self.remplacer(image);
-        self.inscrire(etape);
+        self.inscrire(etape, true);
     }
 
     pub fn aller(&mut self, position: usize) {
-        self.trace = None;
+        self.abandonner();
         if let Some(etape) = self.etapes.get(position) {
             let image = etape.image.clone();
             self.position = position;
@@ -235,7 +278,7 @@ impl Document {
     }
 
     pub fn enregistre(&mut self) {
-        self.enregistree = self.etapes[self.position].id;
+        self.enregistree = self.etapes[self.position].contenu;
     }
 
     // [DOC-09]
@@ -259,7 +302,7 @@ impl Document {
 
     pub fn finir(&mut self, etape: &str) {
         if self.finir_trait() {
-            self.inscrire(etape);
+            self.inscrire(etape, true);
         }
     }
 
@@ -269,16 +312,19 @@ impl Document {
             return false;
         };
         let actif = self.image.actif;
+        let selection = self.image.selection.clone();
         let mut change = false;
         for (i, tuile) in self.image.calques[actif].tuiles.iter_mut().enumerate() {
             let Some(couverture) = t.couverture(i) else {
                 continue;
             };
-            if tuile.is_none() && t.mode() == Mode::Effacer {
+            let masque = selection.as_ref().map(|s| s.tuiles[i].as_deref());
+            if (tuile.is_none() && t.mode() == Mode::Effacer) || masque == Some(None) {
                 continue;
             }
             let pixels = Rc::make_mut(tuile.get_or_insert_with(|| Rc::new(vec![0; OCTETS])));
-            peindre(pixels.as_chunks_mut::<4>().0, couverture, &t);
+            let masque = masque.flatten().map(Vec::as_slice);
+            peindre(pixels.as_chunks_mut::<4>().0, couverture, masque, &t);
             change = true;
         }
         change
@@ -286,6 +332,16 @@ impl Document {
 
     // [DOC-11]
     pub fn abandonner(&mut self) {
+        if std::mem::take(&mut self.tire)
+            && let Some(f) = self.flottant.take()
+        {
+            for i in 0..self.sales.len() {
+                if f.pixels() {
+                    self.sales[i] = Some(self.image.grille.cadre(i));
+                }
+                self.masque_sale[i] = true;
+            }
+        }
         let Some(t) = self.trace.take() else { return };
         for i in 0..self.sales.len() {
             if t.couverture(i).is_some() {
@@ -294,13 +350,23 @@ impl Document {
         }
     }
 
-    pub(crate) fn trace(&self) -> Option<(usize, &Trait)> {
-        self.trace.as_ref().map(|t| (self.image.actif, t))
+    pub(crate) fn encours(&self) -> Option<Encours<'_>> {
+        let flottant = self.flottant.as_ref().filter(|f| self.tire && f.pixels());
+        if self.trace.is_none() && flottant.is_none() {
+            return None;
+        }
+        Some(Encours {
+            actif: self.image.actif,
+            trace: self.trace.as_ref(),
+            flottant,
+            selection: self.image.selection.as_deref(),
+        })
     }
 
     pub fn choisir(&mut self, n: usize) {
-        if n < self.image.calques.len() {
+        if n < self.image.calques.len() && n != self.image.actif {
             self.finir_trait();
+            self.flottant = None;
             self.image.actif = n;
             self.etapes[self.position].image.actif = n;
         }
@@ -427,9 +493,204 @@ impl Document {
         if let Some(nom) = etape
             && avant.calques[avant.actif].opacite != opacite
         {
-            self.inscrire(nom);
+            self.inscrire(nom, true);
         }
     }
+
+    // [DOC-12]
+    fn choisir_zone(&mut self, zone: Option<Selection>, mode: Combinaison, etape: &str) {
+        self.abandonner();
+        let g = self.image.grille;
+        let ancienne = self.image.selection.clone();
+        let nouvelle = if mode == Combinaison::Remplacer {
+            zone
+        } else {
+            Selection::combiner(g, ancienne.as_deref(), zone.as_ref(), mode)
+        };
+        if ancienne.is_none() && nouvelle.is_none() {
+            return;
+        }
+        let mut image = self.image.clone();
+        image.selection = nouvelle.map(Rc::new);
+        self.remplacer(image);
+        self.inscrire(etape, false);
+    }
+
+    pub fn selectionner(&mut self, points: &[[f32; 2]], mode: Combinaison, etape: &str) {
+        let zone = Selection::polygone(self.image.grille, points);
+        self.choisir_zone(zone, mode, etape);
+    }
+
+    pub fn baguette(&mut self, r: Recherche, mode: Combinaison, etape: &str) {
+        let zone = self.zone(r);
+        self.choisir_zone(zone, mode, etape);
+    }
+
+    pub fn tout_selectionner(&mut self, etape: &str) {
+        let tout = Selection::tout(self.image.grille);
+        self.choisir_zone(tout, Combinaison::Remplacer, etape);
+    }
+
+    pub fn deselectionner(&mut self, etape: &str) {
+        self.choisir_zone(None, Combinaison::Remplacer, etape);
+    }
+
+    pub fn inverser(&mut self, etape: &str) {
+        let g = self.image.grille;
+        let actuelle = self.image.selection.clone();
+        let tout = Selection::tout(g);
+        let reste =
+            Selection::combiner(g, tout.as_ref(), actuelle.as_deref(), Combinaison::Retirer);
+        self.choisir_zone(reste, Combinaison::Remplacer, etape);
+    }
+
+    // [DOC-13]
+    pub fn effacer(&mut self, etape: &str) -> Resultat {
+        self.verifier_visible()?;
+        self.changer(etape, |i| {
+            let selection = i.selection.clone();
+            for (n, t) in i.calques[i.actif].tuiles.iter_mut().enumerate() {
+                *t = match (&t, &selection) {
+                    (Some(t), Some(s)) => masquer(t, s.tuiles[n].as_ref(), false),
+                    _ => None,
+                };
+            }
+        });
+        Ok(())
+    }
+
+    fn verifier_visible(&self) -> Resultat {
+        if self.image.calques[self.image.actif].visible {
+            Ok(())
+        } else {
+            Err(Erreur::Masque)
+        }
+    }
+
+    // [DOC-14]
+    fn teinter(&mut self, zone: &Selection, couleur: [u8; 4], mode: Mode, etape: &str) {
+        let force = u32::from(couleur[3]);
+        let source = premultiplier([couleur[0], couleur[1], couleur[2], 255]);
+        let uni = Rc::new(source.repeat(COTE * COTE));
+        self.changer(etape, |i| {
+            let tuiles = i.calques[i.actif].tuiles.iter_mut();
+            for (t, masque) in tuiles.zip(&zone.tuiles) {
+                let Some(masque) = masque else { continue };
+                let couvre = force == 255 && mode == Mode::Normal;
+                if couvre && masque.iter().all(|m| *m == 255) {
+                    *t = Some(uni.clone());
+                    continue;
+                }
+                let t = Rc::make_mut(t.get_or_insert_with(|| Rc::new(vec![0; OCTETS])));
+                let source = masque.iter().map(|m| (source, u32::from(*m)));
+                fondre(t.as_chunks_mut::<4>().0, source, force, mode);
+            }
+        });
+    }
+
+    pub fn remplir(&mut self, r: Recherche, couleur: [u8; 4], mode: Mode, etape: &str) -> Resultat {
+        self.verifier_visible()?;
+        let zone = self.zone(r);
+        let zone = match &self.image.selection {
+            Some(s) => Selection::combiner(
+                self.image.grille,
+                Some(s),
+                zone.as_ref(),
+                Combinaison::Croiser,
+            ),
+            None => zone,
+        };
+        if let Some(zone) = zone {
+            self.teinter(&zone, couleur, mode, etape);
+        }
+        Ok(())
+    }
+
+    pub fn remplir_selection(&mut self, couleur: [u8; 4], etape: &str) -> Resultat {
+        self.verifier_visible()?;
+        let tout = || Selection::tout(self.image.grille).map(Rc::new);
+        if let Some(zone) = self.image.selection.clone().or_else(tout) {
+            self.teinter(&zone, couleur, Mode::Normal, etape);
+        }
+        Ok(())
+    }
+
+    // [DOC-15]
+    pub fn extraire(&self, fusion: bool) -> Option<(Cadre, Vec<u8>)> {
+        let g = self.image.grille;
+        let i = &self.image;
+        let ensemble;
+        let tuiles = if fusion {
+            ensemble = fusionner(&i.calques, g.total());
+            &ensemble
+        } else {
+            &i.calques[i.actif].tuiles
+        };
+        let c = i.selection.as_ref().map_or(
+            Cadre {
+                x: 0,
+                y: 0,
+                l: g.l,
+                h: g.h,
+            },
+            |s| s.cadre,
+        );
+        let mut pixels = Vec::with_capacity(c.l * c.h * 4);
+        let mut visible = false;
+        for y in c.y..c.y + c.h {
+            for x in c.x..c.x + c.l {
+                let n = y / COTE * g.colonnes() + x / COTE;
+                let o = y % COTE * COTE + x % COTE;
+                let mut p = tuiles[n]
+                    .as_ref()
+                    .map_or([0; 4], |t| t.as_chunks::<4>().0[o]);
+                if let Some(s) = &i.selection {
+                    let m = s.tuiles[n].as_ref().map_or(0, |m| m[o]);
+                    p = p.map(|v| crate::tuiles::mul(u32::from(v), u32::from(m)) as u8);
+                }
+                visible |= p[3] > 0;
+                pixels.extend(separer(p));
+            }
+        }
+        visible.then_some((c, pixels))
+    }
+
+    // [DOC-16]
+    pub fn coller(
+        &mut self,
+        (l, h): (usize, usize),
+        pixels: &[u8],
+        (x, y): (isize, isize),
+        nom: &str,
+        etape: &str,
+    ) -> Resultat {
+        if l == 0 || h == 0 || pixels.len() != l * h * 4 {
+            return Err(Erreur::Taille);
+        }
+        let de = Grille { l, h };
+        let source = de.decouper(pixels);
+        let id = self.identifiant();
+        self.changer(etape, |i| {
+            let g = i.grille;
+            let decalee = |n| tuile_decalee(&source, de, g, n, x, y, 4);
+            let calque = Calque {
+                id,
+                nom: nom.into(),
+                tuiles: (0..g.total()).map(decalee).collect(),
+                visible: true,
+                opacite: 255,
+                mode: Mode::Normal,
+            };
+            i.actif += 1;
+            i.calques.insert(i.actif, calque);
+            i.selection = None;
+        });
+        Ok(())
+    }
+}
+
+fn masque(image: &Image, i: usize) -> Option<*const Vec<u8>> {
+    Some(Rc::as_ptr(image.selection.as_ref()?.tuiles[i].as_ref()?))
 }
 
 fn empreinte(image: &Image, i: usize) -> impl Iterator<Item = (u8, Mode, *const Vec<u8>)> + '_ {
@@ -443,6 +704,7 @@ fn empreinte(image: &Image, i: usize) -> impl Iterator<Item = (u8, Mode, *const 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::transformation::Sens;
 
     const ROUGE: Pinceau = Pinceau {
         taille: 40.0,
@@ -735,6 +997,218 @@ mod tests {
         }
         assert_eq!(d.etapes.len(), ETAPES_MAX);
         assert_eq!(d.position, ETAPES_MAX - 1);
+    }
+
+    fn carre(x: f32, y: f32, c: f32) -> [[f32; 2]; 4] {
+        [[x, y], [x + c, y], [x + c, y + c], [x, y + c]]
+    }
+
+    fn recherche(x: usize, y: usize, contigu: bool) -> Recherche {
+        Recherche {
+            x,
+            y,
+            tolerance: 10,
+            contigu,
+            image: false,
+        }
+    }
+
+    fn suivre(d: &mut Document, image: &mut [u8], nom: &str) {
+        appliquer(d, image);
+        assert!(image == complet(d), "{nom}");
+    }
+
+    #[test]
+    fn la_selection_limite_le_dessin_et_ne_salit_pas_l_image() {
+        let mut d = blanche(600, 400);
+        let mut image = complet(&mut d);
+        d.selectionner(&carre(200.0, 100.0, 100.0), Combinaison::Remplacer, "S");
+        assert!(!d.vue().modifie);
+        d.commencer(ROUGE, [180.0, 150.0, 1.0]).unwrap();
+        d.vers([500.0, 150.0, 1.0]);
+        appliquer(&mut d, &mut image);
+        d.finir("Pinceau");
+        suivre(&mut d, &mut image, "trait");
+        assert_eq!(pixel(&d, 199, 150), [255; 4]);
+        assert_eq!(pixel(&d, 200, 150), [255, 0, 0, 255]);
+        assert_eq!(pixel(&d, 299, 150), [255, 0, 0, 255]);
+        assert_eq!(pixel(&d, 300, 150), [255; 4]);
+        d.effacer("Effacer").unwrap();
+        assert_eq!((pixel(&d, 250, 110)[3], pixel(&d, 310, 110)[3]), (0, 255));
+        d.inverser("Inverser");
+        d.remplir_selection([0, 0, 255, 255], "Remplir").unwrap();
+        assert_eq!(
+            (pixel(&d, 250, 110)[3], pixel(&d, 310, 110)),
+            (0, [0, 0, 255, 255])
+        );
+        suivre(&mut d, &mut image, "remplir");
+        d.deselectionner("Rien");
+        assert!(d.vue().selection.is_none());
+        let n = d.vue().etapes.len();
+        d.deselectionner("Rien");
+        assert_eq!(d.vue().etapes.len(), n);
+    }
+
+    #[test]
+    fn deplacer_garde_ce_qui_est_dessous() {
+        let mut d = blanche(700, 500);
+        trait_(&mut d, ROUGE, &[[100.0, 100.0, 1.0]]);
+        trait_(&mut d, ROUGE, &[[400.0, 300.0, 1.0]]);
+        let mut image = complet(&mut d);
+        d.selectionner(&carre(70.0, 70.0, 60.0), Combinaison::Remplacer, "S");
+        d.saisir(true, false).unwrap();
+        d.tirer(120, 90);
+        appliquer(&mut d, &mut image);
+        d.tirer(300, 200);
+        appliquer(&mut d, &mut image);
+        d.lacher("Déplacer", false);
+        suivre(&mut d, &mut image, "premier");
+        assert_eq!(pixel(&d, 100, 100), [0; 4]);
+        assert_eq!(pixel(&d, 372, 272), [255; 4]);
+        d.saisir(true, false).unwrap();
+        d.tirer(0, 130);
+        d.lacher("Déplacer", true);
+        suivre(&mut d, &mut image, "second");
+        assert_eq!(pixel(&d, 400, 300), [255, 0, 0, 255]);
+        assert_eq!(pixel(&d, 400, 430), [255, 0, 0, 255]);
+        let c = d.vue().selection.unwrap();
+        assert_eq!([c.x, c.y, c.l, c.h], [370, 400, 60, 60]);
+        let n = d.vue().etapes.len();
+        for _ in 0..3 {
+            d.saisir(true, false).unwrap();
+            d.tirer(1, 0);
+            d.lacher("Déplacer", true);
+        }
+        assert_eq!(d.vue().etapes.len(), n);
+        d.saisir(true, false).unwrap();
+        d.tirer(50, 50);
+        appliquer(&mut d, &mut image);
+        d.abandonner();
+        suivre(&mut d, &mut image, "abandon");
+        d.aller(0);
+        suivre(&mut d, &mut image, "début");
+    }
+
+    #[test]
+    fn deplacer_un_calque_ou_seulement_la_selection() {
+        let mut d = blanche(300, 300);
+        assert_eq!(d.saisir(false, false), Err(Erreur::SansSelection));
+        d.saisir(true, false).unwrap();
+        d.tirer(-20, 280);
+        d.lacher("Déplacer", false);
+        assert_eq!(
+            (pixel(&d, 10, 290), pixel(&d, 285, 290)),
+            ([255; 4], [0; 4])
+        );
+        d.aller(0);
+        d.selectionner(&carre(10.0, 10.0, 20.0), Combinaison::Remplacer, "S");
+        d.saisir(false, false).unwrap();
+        d.tirer(5, 6);
+        d.lacher("Sélection", false);
+        let c = d.vue().selection.unwrap();
+        assert_eq!([c.x, c.y], [15, 16]);
+        assert_eq!(pixel(&d, 12, 12), [255; 4]);
+        assert!(!d.vue().modifie);
+    }
+
+    #[test]
+    fn remplir_s_arrete_aux_contours() {
+        let mut d = blanche(700, 600);
+        let mur = Pinceau {
+            taille: 6.0,
+            pixels: true,
+            couleur: [0, 0, 0, 255],
+            ..ROUGE
+        };
+        let coins = [
+            [100.0, 100.0, 1.0],
+            [600.0, 100.0, 1.0],
+            [600.0, 500.0, 1.0],
+        ];
+        let fin = [[100.0, 500.0, 1.0], [100.0, 100.0, 1.0]];
+        trait_(&mut d, mur, &[&coins[..], &fin[..]].concat());
+        let vert = [0, 200, 0, 255];
+        d.remplir(recherche(300, 300, true), vert, Mode::Normal, "R")
+            .unwrap();
+        for (x, y) in [(110, 110), (590, 490), (300, 256), (256, 300)] {
+            assert_eq!(pixel(&d, x, y), vert);
+        }
+        assert_eq!(pixel(&d, 50, 50), [255; 4]);
+        assert_eq!(pixel(&d, 100, 300), [0, 0, 0, 255]);
+        d.baguette(recherche(0, 0, false), Combinaison::Remplacer, "B");
+        let c = d.vue().selection.unwrap();
+        assert_eq!([c.x, c.y, c.l, c.h], [0, 0, 700, 600]);
+        d.remplir(recherche(300, 300, true), [9, 9, 9, 255], Mode::Normal, "R")
+            .unwrap();
+        assert_eq!(pixel(&d, 300, 300), vert);
+    }
+
+    #[test]
+    fn copier_puis_coller() {
+        let mut d = blanche(400, 300);
+        trait_(&mut d, ROUGE, &[[100.0, 100.0, 1.0]]);
+        d.selectionner(&carre(90.0, 90.0, 30.0), Combinaison::Remplacer, "S");
+        let (c, pixels) = d.extraire(false).unwrap();
+        assert_eq!([c.x, c.y, c.l, c.h], [90, 90, 30, 30]);
+        d.coller((30, 30), &pixels, (250, 280), "Copie", "Coller")
+            .unwrap();
+        assert_eq!(pixel(&d, 260, 290), [255, 0, 0, 255]);
+        assert_eq!(d.vue().calques.len(), 2);
+        assert!(d.coller((30, 31), &pixels, (0, 0), "x", "x").is_err());
+        d.ajouter("Vide", "x");
+        assert!(d.extraire(false).is_none());
+        assert!(d.extraire(true).is_some());
+    }
+
+    #[test]
+    fn transformer_l_image() {
+        let (l, h) = (300, 270);
+        let pixels = (0..l * h)
+            .flat_map(|i| [(i % l % 256) as u8, (i / l % 256) as u8, (i % 7) as u8, 255])
+            .collect::<Vec<_>>();
+        let mut d = Document::importer(l, h, &pixels, "Fond", "Ouvrir").unwrap();
+        d.tourner(Sens::Droite, "x").unwrap();
+        assert_eq!(d.taille(), (h, l));
+        assert_eq!(pixel(&d, h - 1, 0), [0, 0, 0, 255]);
+        d.tourner(Sens::Gauche, "x").unwrap();
+        assert!(d.aplatie() == pixels);
+        d.tourner(Sens::Demi, "x").unwrap();
+        d.tourner(Sens::Horizontal, "x").unwrap();
+        d.retourner_calque(Sens::Vertical, "x").unwrap();
+        assert!(d.aplatie() == pixels);
+        d.recadrer(20, 30, 100, 90, "x").unwrap();
+        assert_eq!(
+            (d.taille(), pixel(&d, 0, 0)[..2].to_vec()),
+            ((100, 90), vec![20, 30])
+        );
+        d.recadrer(-10, -10, 300, 200, "x").unwrap();
+        assert_eq!((pixel(&d, 5, 5), pixel(&d, 10, 10)[0]), ([0; 4], 20));
+        assert_eq!(pixel(&d, 110, 50), [0; 4]);
+        assert!(d.recadrer(0, 0, 0, 5, "x").is_err());
+    }
+
+    #[test]
+    fn redimensionner_garde_l_aspect() {
+        let mut d = blanche(400, 200);
+        d.ajouter("Rond", "x");
+        let grand = Pinceau {
+            taille: 120.0,
+            ..ROUGE
+        };
+        trait_(&mut d, grand, &[[200.0, 100.0, 1.0]]);
+        for net in [false, true] {
+            d.redimensionner(100, 50, net, "x").unwrap();
+            assert_eq!(d.taille(), (100, 50));
+            assert_eq!(
+                (pixel(&d, 50, 25), pixel(&d, 5, 5)),
+                ([255, 0, 0, 255], [255; 4])
+            );
+            let p = d.vue().position;
+            d.aller(p - 1);
+            assert_eq!(d.taille(), (400, 200));
+        }
+        d.redimensionner(1200, 600, false, "x").unwrap();
+        assert_eq!(pixel(&d, 600, 300), [255, 0, 0, 255]);
     }
 
     #[test]

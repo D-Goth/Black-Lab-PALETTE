@@ -8,12 +8,13 @@ export const chargerMoteur = async () => { memoire = (await initialiser()).memor
 
 // [DOJ-01]
 function creer(nom, page, plus = {}) {
-  const d = { nom, page, z: 0, x: 0, y: 0, ajuste: true, texture: null, icone: null, fichier: null, format: null, qualite: null, ...plus };
+  const d = { nom, page, z: 0, x: 0, y: 0, ajuste: true, texture: null, masque: null, icone: null, fichier: null, format: null, qualite: null, ...plus };
   lireVue(d);
   return d;
 }
 export const vierge = (nom, l, h, fond) => creer(nom, Page.vide(l, h, fond ? teinte(fond, 255) : 0, "Fond", "Nouvelle image"));
 export const depuis = (fiche, format, l, h, pixels) => creer(fiche.nom, Page.importer(l, h, pixels, "Fond", "Ouverture"), { fichier: fiche.id, format });
+export const coller = (l, h, pixels) => creer("Image collée", Page.importer(l, h, pixels, "Fond", "Coller"));
 export function lireVue(d) {
   Object.assign(d, JSON.parse(d.page.vue()));
   d.icone = null;
@@ -46,6 +47,10 @@ export function transferer(d, duree, zone, recevoir) {
     if (n < LOT) return false;
   } while (performance.now() - t0 < duree);
   return true;
+}
+
+export function transfererMasque(d, recevoir) {
+  while (d.page.rendre_masque(LOT * 4)) recevoir(new Uint8Array(memoire.buffer, d.page.adresse(), d.page.longueur()));
 }
 
 // [DOJ-04]

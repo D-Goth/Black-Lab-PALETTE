@@ -19,6 +19,10 @@ pub enum Erreur {
     Existe(String),
     #[error("Aucune image à enregistrer.")]
     RienAEnregistrer,
+    #[error("Le presse-papiers ne contient pas d'image.")]
+    PresseVide,
+    #[error("Le presse-papiers n'est pas disponible.")]
+    PresseFermee,
     #[error("Erreur système : {0}")]
     Systeme(String),
 }
@@ -39,6 +43,17 @@ impl From<std::io::Error> for Erreur {
 impl From<serde_json::Error> for Erreur {
     fn from(e: serde_json::Error) -> Self {
         Self::Systeme(e.to_string())
+    }
+}
+
+impl From<arboard::Error> for Erreur {
+    fn from(e: arboard::Error) -> Self {
+        match e {
+            arboard::Error::ContentNotAvailable | arboard::Error::ConversionFailure => {
+                Self::PresseVide
+            }
+            _ => Self::PresseFermee,
+        }
     }
 }
 

@@ -22,6 +22,8 @@ function simuler() {
     enregistrer_sous: ({ propose }) => ({ id: 5, nom: propose }),
     garder_reglages: ({ reglages }) => { T.garde = structuredClone(reglages); },
     oublier_export: () => null,
+    copier: (c) => { T.presse = c.slice(); },
+    coller: () => (T.presse ? T.presse.slice().buffer : Promise.reject("Le presse-papiers ne contient pas d'image.")),
   };
   const f = { isFullscreen: async () => false, setFullscreen: async (v) => { T.plein = v; }, minimize: async () => {}, toggleMaximize: async () => {}, setTitle: async (t) => { T.titre = t; }, destroy: async () => { T.detruite = true; }, onCloseRequested: async (g) => { T.fermer = g; } };
   window.__TAURI__ = { core: { invoke: async (n, a) => { T.appels.push(n); return reponses[n](a); } }, window: { getCurrentWindow: () => f }, event: { listen: async (n, g) => { T.ecoute[n] = g; } } };
@@ -50,7 +52,7 @@ function simuler() {
     await p.click("#boite .fort");
     await p.waitForSelector(`#dim:text-is("${l} × ${h} px")`);
   };
-  const milieu = async (p) => { const b = await p.locator("#dessus").boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const milieu = async (p) => { const b = await p.locator("#dessus").boundingBox(); return [Math.round(b.x + b.width / 2), Math.round(b.y + b.height / 2)]; };
   const trait = async (p, dx = 0, dy = 0, bouton = "left") => {
     const [x, y] = await milieu(p);
     await p.mouse.move(x - 80 + dx, y + dy);
@@ -213,6 +215,119 @@ function simuler() {
     await p.keyboard.type("gomm");
     await p.keyboard.press("Enter");
     assert.match(await p.textContent("#reglages"), /Gomme/);
+  });
+  const tirer = async (p, x0, y0, x1, y1, bouton = "left") => {
+    const [x, y] = await milieu(p);
+    await p.mouse.move(x + x0, y + y0);
+    await p.mouse.down({ button: bouton });
+    await p.mouse.move(x + x1, y + y1, { steps: 6 });
+    await p.mouse.up({ button: bouton });
+  };
+  const zone = (p, texte) => p.waitForFunction((t) => document.querySelector("#zsel").textContent === t, texte).catch(async () => { throw new Error(`${texte} attendu, lu : ${await p.textContent("#zsel")}`); });
+  const point = async (p, dx, dy) => {
+    const [x, y] = await milieu(p);
+    await p.keyboard.press("k");
+    await p.mouse.click(x + dx, y + dy);
+    return p.inputValue("#hexa");
+  };
+  const reel = async (p) => { await neuve(p, 600, 400); await p.keyboard.press("Control+1"); };
+  essai("sélectionner, remplir, déplacer", async (p) => {
+    await reel(p);
+    await p.fill("#hexa", "ff0000");
+    await p.keyboard.press("Tab");
+    await p.click("[data-o=rectangle]");
+    await tirer(p, -100, -80, 0, 20);
+    await zone(p, "Sélection : 100 × 100");
+    await photo(p, "selection");
+    await p.click("[data-o=seau]");
+    const [x, y] = await milieu(p);
+    await p.mouse.click(x - 50, y - 30);
+    assert.equal(await point(p, -50, -30), "FF0000");
+    assert.equal(await point(p, 50, -30), "FFFFFF");
+    await p.click("[data-o=deplacer]");
+    await tirer(p, -50, -30, 70, 30);
+    await p.keyboard.press("ArrowRight");
+    await p.keyboard.press("Shift+ArrowDown");
+    await photo(p, "deplacement");
+    assert.deepEqual((await etapes(p)).slice(-3), ["Remplissage", "Déplacer les pixels", "Déplacer les pixels"]);
+    assert.equal(await point(p, 70, 30), "FF0000");
+    await p.keyboard.press("Escape");
+    await zone(p, "");
+    assert.equal(await point(p, 70, 30), "FF0000");
+    await p.keyboard.press("s");
+    assert.match(await p.textContent("#reglages"), /rectangulaire/);
+    await p.keyboard.press("s");
+    assert.match(await p.textContent("#reglages"), /Lasso/);
+    await p.click("[data-o=ellipse]");
+    await tirer(p, -60, -60, 60, 60);
+    await tirer(p, 0, 0, 80, 80, "right");
+    await photo(p, "ellipse");
+    await p.keyboard.press("Control+i");
+    await zone(p, "Sélection : 600 × 400");
+    await p.click("[data-o=lasso]");
+    const [a, b] = await milieu(p);
+    await p.mouse.move(a, b - 50);
+    await p.mouse.down();
+    for (const [i, j] of [[60, 40], [-20, 70], [-70, 0]]) await p.mouse.move(a + i, b + j, { steps: 5 });
+    await photo(p, "lasso");
+    await p.mouse.up();
+    await p.waitForFunction(() => /^Sélection : 13\d × 12\d$/.test(document.querySelector("#zsel").textContent));
+    await p.click("[data-o=baguette]");
+    await p.mouse.click(a + 200, b);
+    assert.equal((await etapes(p)).at(-1), "Baguette magique");
+    await zone(p, "Sélection : 600 × 400");
+    await photo(p, "baguette");
+    await p.keyboard.press("Control+d");
+    await zone(p, "");
+  });
+  essai("copier, coller, recadrer", async (p) => {
+    await reel(p);
+    await p.keyboard.press("Control+v");
+    await p.waitForFunction(() => /ne contient pas/.test(document.querySelector("#message").textContent));
+    await trait(p);
+    await p.click("[data-o=rectangle]");
+    await tirer(p, -100, -40, 100, 40);
+    await p.keyboard.press("Control+c");
+    await p.waitForFunction(() => T.presse?.length === 200 * 80 * 4 + 8);
+    await p.waitForSelector("#attente", { state: "hidden" });
+    await p.keyboard.press("Control+v");
+    await p.waitForFunction(() => document.querySelectorAll(".calque").length === 2);
+    await p.waitForSelector("#attente", { state: "hidden" });
+    assert.match(await p.textContent("#reglages"), /Déplacer les pixels/);
+    await tirer(p, 0, 0, 0, 100);
+    await photo(p, "collage");
+    assert.equal(await point(p, 0, 100), "000000");
+    await p.click("[data-o=rectangle]");
+    await tirer(p, -50, -50, 50, 150);
+    await p.click("#reglages button:has-text('Recadrer')");
+    await p.waitForSelector("#dim:text-is('100 × 200 px')");
+    await p.keyboard.press("Control+h");
+    await p.waitForSelector("#dim:text-is('200 × 100 px')");
+    await p.keyboard.press("Control+Shift+V");
+    await p.waitForFunction(() => document.querySelectorAll(".onglet").length === 2);
+    await p.waitForSelector("#dim:text-is('200 × 80 px')");
+    await neuve(p, 100, 50);
+    await p.keyboard.press("Control+v");
+    await p.click("#boite .fort");
+    await p.waitForSelector("#dim:text-is('200 × 80 px')");
+  });
+  essai("redimensionner et zone de dessin", async (p) => {
+    await reel(p);
+    await p.keyboard.press("Control+r");
+    await p.locator("#boite input").nth(0).fill("300");
+    assert.equal(await p.locator("#boite input").nth(1).inputValue(), "200");
+    await photo(p, "redimensionner");
+    await p.click("#boite .fort");
+    await p.waitForSelector("#dim:text-is('300 × 200 px')");
+    await p.keyboard.press("Control+Shift+R");
+    await p.locator("#boite input").nth(0).fill("400");
+    await p.click("#boite [title='À gauche']");
+    await photo(p, "zone");
+    await p.click("#boite .fort");
+    await p.waitForSelector("#dim:text-is('400 × 200 px')");
+    await p.keyboard.press("F5");
+    await p.keyboard.press("Control+z");
+    await p.waitForSelector("#dim:text-is('300 × 200 px')");
   });
   essai("petite fenêtre", async (p) => { await neuve(p); await trait(p); assert.equal((await etapes(p)).length, 2); await photo(p, "petite"); });
 

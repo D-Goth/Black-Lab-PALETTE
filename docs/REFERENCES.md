@@ -128,7 +128,17 @@ Raccourcis clavier.
 `app/web/menus.js`
 
 ```js
-addEventListener("keydown", (e) => {
+const TOUCHES = { delete: "suppr", backspace: "retour arrière" };
+```
+
+### CLA-02
+
+Bloque les raccourcis du navigateur intégré, comme F5, qui rechargerait l'application et ferait perdre les images ouvertes.
+
+`app/web/menus.js`
+
+```js
+const RESERVEES = /^(f3|f5|f7|(ctrl|meta)\+(shift\+)?[rfghjup])$/i;
 ```
 
 ## COM
@@ -233,6 +243,26 @@ Ajoute l'extension du format si elle manque.
 fn completer(chemin: PathBuf, format: Format) -> PathBuf {
 ```
 
+### COM-11
+
+Presse-papiers du système. Il reste ouvert : sous Linux, c'est l'application qui fournit l'image copiée tant qu'elle tourne.
+
+`app/src/commandes.rs`
+
+```rust
+pub struct Presse(Mutex<Option<arboard::Clipboard>>);
+```
+
+### COM-12
+
+Copie une image vers le presse-papiers, ou lit celle qui s'y trouve après avoir vérifié sa taille.
+
+`app/src/commandes.rs`
+
+```rust
+pub fn copier(presse: State<'_, Presse>, requete: Request<'_>) -> Resultat<()> {
+```
+
 ## COU
 
 ### COU-01
@@ -295,6 +325,78 @@ Relit les couleurs et le nuancier enregistrés, après vérification.
 const bonne = (h, a) => /^#[0-9a-f]{6}$/.test(h) && Number.isInteger(a) && a >= 0 && a <= 255;
 ```
 
+## DEP
+
+### DEP-01
+
+Pixels ou sélection en cours de déplacement. Ce qui était dessous est gardé à part.
+
+`moteur/src/deplacement.rs`
+
+```rust
+pub struct Flottant {
+```
+
+### DEP-02
+
+Garde ou retire la partie sélectionnée d'une tuile.
+
+`moteur/src/deplacement.rs`
+
+```rust
+pub fn masquer(t: &Tuile, masque: Option<&Tuile>, garder: bool) -> Option<Tuile> {
+```
+
+### DEP-03
+
+Aspect d'une tuile pendant le déplacement : le dessous, puis les pixels déplacés.
+
+`moteur/src/deplacement.rs`
+
+```rust
+pub fn tuile(&self, i: usize) -> Option<Tuile> {
+```
+
+### DEP-04
+
+Dit si une tuile est touchée, pour ne redessiner que le nécessaire.
+
+`moteur/src/deplacement.rs`
+
+```rust
+fn touche(&self, i: usize, (dx, dy): (isize, isize)) -> bool {
+```
+
+### DEP-05
+
+Commence un déplacement. S'il suit directement un autre, les mêmes pixels sont repris : rien n'est perdu, même après être sorti de l'image.
+
+`moteur/src/deplacement.rs`
+
+```rust
+pub fn saisir(&mut self, pixels: bool, copie: bool) -> Result<(), Erreur> {
+```
+
+### DEP-06
+
+Déplace, sans encore modifier le calque.
+
+`moteur/src/deplacement.rs`
+
+```rust
+pub fn tirer(&mut self, dx: isize, dy: isize) {
+```
+
+### DEP-07
+
+Valide le déplacement. Une suite de flèches du clavier ne fait qu'une étape dans l'historique.
+
+`moteur/src/deplacement.rs`
+
+```rust
+pub fn lacher(&mut self, etape: &str, clavier: bool) {
+```
+
 ## DOC
 
 ### DOC-01
@@ -354,7 +456,7 @@ Remplace l'image et marque seulement les tuiles dont l'aspect change.
 `moteur/src/document.rs`
 
 ```rust
-fn remplacer(&mut self, image: Image) {
+pub(crate) fn remplacer(&mut self, image: Image) {
 ```
 
 ### DOC-07
@@ -364,7 +466,7 @@ Ajoute une étape à l'historique et oublie les étapes annulées.
 `moteur/src/document.rs`
 
 ```rust
-fn inscrire(&mut self, nom: &str) {
+pub(crate) fn inscrire(&mut self, nom: &str, change: bool) {
 ```
 
 ### DOC-08
@@ -405,6 +507,56 @@ Abandonne le trait et redessine les zones qu'il touchait.
 
 ```rust
 pub fn abandonner(&mut self) {
+```
+
+### DOC-12
+
+Change la sélection. C'est une étape de l'historique, mais l'image n'est pas marquée comme modifiée.
+
+`moteur/src/document.rs`
+
+```rust
+fn choisir_zone(&mut self, zone: Option<Selection>, mode: Combinaison, etape: &str) {
+```
+
+### DOC-13
+
+Efface la sélection, ou tout le calque s'il n'y en a pas.
+
+`moteur/src/document.rs`
+
+```rust
+pub fn effacer(&mut self, etape: &str) -> Resultat {
+```
+
+### DOC-14
+
+Pose une couleur sur une zone. Les tuiles entièrement couvertes partagent la même mémoire.
+
+`moteur/src/document.rs`
+
+```rust
+fn teinter(&mut self, zone: &Selection, couleur: [u8; 4], mode: Mode, etape: &str) {
+```
+
+### DOC-15
+
+Extrait la partie sélectionnée d'un calque ou de l'image, pour la copier.
+
+`moteur/src/document.rs`
+
+```rust
+pub fn extraire(&self, fusion: bool) -> Option<(Cadre, Vec<u8>)> {
+```
+
+### DOC-16
+
+Colle des pixels dans un nouveau calque, au-dessus du calque actif.
+
+`moteur/src/document.rs`
+
+```rust
+pub fn coller(
 ```
 
 ## DOJ
@@ -700,7 +852,7 @@ Peint les points reçus une fois par image affichée, puis termine ou abandonne 
 `app/web/outils.js`
 
 ```js
-function avancer(g) {
+quand("image", () => S.geste?.avance?.());
 ```
 
 ### GES-03
@@ -766,7 +918,7 @@ Vérifie la taille d'une image, y compris la limite de la carte graphique.
 `app/web/fichiers.js`
 
 ```js
-const cote = () => Math.min(PLAFOND.cote, limites.cote);
+export const cote = () => Math.min(PLAFOND.cote, limites.cote);
 ```
 
 ### IMA-02
@@ -1143,6 +1295,66 @@ Ramène un point dans des limites raisonnables avant de peindre.
 fn borner([x, y, pression]: [f32; 3]) -> [f32; 3] {
 ```
 
+### PAG-08
+
+Zones de la sélection à afficher.
+
+`page/src/lib.rs`
+
+```rust
+pub fn rendre_masque(&mut self, limite: usize) -> usize {
+```
+
+### PAG-09
+
+Outils de sélection.
+
+`page/src/lib.rs`
+
+```rust
+pub fn selectionner(&mut self, points: &[f32], mode: &str, etape: &str) {
+```
+
+### PAG-10
+
+Déplacement des pixels ou de la sélection.
+
+`page/src/lib.rs`
+
+```rust
+pub fn saisir(&mut self, pixels: bool, copie: bool) -> Resultat {
+```
+
+### PAG-11
+
+Remplissage et effacement.
+
+`page/src/lib.rs`
+
+```rust
+pub fn remplir(
+```
+
+### PAG-12
+
+Copier et coller. La position et la taille suivent les pixels copiés.
+
+`page/src/lib.rs`
+
+```rust
+pub fn extraire(&self, fusion: bool) -> Option<Vec<u8>> {
+```
+
+### PAG-13
+
+Recadrage, taille, rotations et retournements.
+
+`page/src/lib.rs`
+
+```rust
+pub fn recadrer(&mut self, x: i32, y: i32, l: usize, h: usize, etape: &str) -> Resultat {
+```
+
 ## PAL
 
 ### PAL-01
@@ -1217,6 +1429,38 @@ Dessine l'empreinte du pinceau, avec un bord adouci selon la dureté.
 fn dessiner(p: Pinceau, rayon: f32, cx: f32, cy: f32, cote: usize) -> Vec<u8> {
 ```
 
+## PRE
+
+### PRE-01
+
+Copier et couper. Si le presse-papiers du système est refusé, la copie reste utilisable dans l'application.
+
+`app/web/presse.js`
+
+```js
+async function prendre(fusion) {
+```
+
+### PRE-02
+
+Lit le presse-papiers et reconnaît une image copiée depuis l'application, pour la recoller à sa place.
+
+`app/web/presse.js`
+
+```js
+function identique(a, b) {
+```
+
+### PRE-03
+
+Colle dans un nouveau calque ou une nouvelle image. Propose d'agrandir l'image si le collage est plus grand.
+
+`app/web/presse.js`
+
+```js
+export async function coller() {
+```
+
 ## PRI
 
 ### PRI-01
@@ -1278,7 +1522,7 @@ Applique un trait à des pixels. Sert à l'affichage et à la validation du trai
 `moteur/src/rendu.rs`
 
 ```rust
-pub fn peindre(pixels: &mut [[u8; 4]], couverture: &[u8], t: &Trait) {
+pub fn peindre(pixels: &mut [[u8; 4]], couverture: &[u8], masque: Option<&[u8]>, t: &Trait) {
 ```
 
 ### REN-04
@@ -1329,6 +1573,98 @@ Réunit plusieurs calques en un seul. Une tuile présente dans un seul calque op
 
 ```rust
 pub fn fusionner(calques: &[Calque], total: usize) -> Vec<Option<crate::tuiles::Tuile>> {
+```
+
+### REN-09
+
+Ce qui est en cours sur le calque actif : trait, déplacement et sélection qui limite le trait.
+
+`moteur/src/rendu.rs`
+
+```rust
+pub struct Encours<'a> {
+```
+
+### REN-10
+
+Prépare les zones de la sélection à envoyer à l'affichage.
+
+`moteur/src/rendu.rs`
+
+```rust
+pub fn rendre_masque(&mut self, sortie: &mut Vec<u8>, limite: usize) -> usize {
+```
+
+## SEL
+
+### SEL-01
+
+Une sélection : pour chaque pixel, une valeur de 0 à 255. Les valeurs intermédiaires donnent des bords adoucis. `cadre` est le rectangle qui l'entoure.
+
+`moteur/src/selection.rs`
+
+```rust
+pub struct Selection {
+```
+
+### SEL-02
+
+Façon de combiner une nouvelle sélection avec l'ancienne.
+
+`moteur/src/selection.rs`
+
+```rust
+pub enum Combinaison {
+```
+
+### SEL-03
+
+Construit une sélection à partir de ses tuiles, calcule son cadre et partage les tuiles pleines. Une sélection vide devient `None`.
+
+`moteur/src/selection.rs`
+
+```rust
+pub fn nouvelle(g: Grille, mut tuile: impl FnMut(usize) -> Option<Tuile>) -> Option<Selection> {
+```
+
+### SEL-04
+
+Sélectionne l'intérieur d'un contour. Chaque ligne est coupée en quatre bandes et la largeur couverte est calculée exactement : les bords droits restent nets, les courbes sont adoucies.
+
+`moteur/src/selection.rs`
+
+```rust
+pub fn polygone(g: Grille, points: &[[f32; 2]]) -> Option<Selection> {
+```
+
+### SEL-05
+
+Combine deux sélections, tuile par tuile.
+
+`moteur/src/selection.rs`
+
+```rust
+pub fn combiner(
+```
+
+### SEL-06
+
+Plus petit rectangle contenant les pixels sélectionnés d'une tuile.
+
+`moteur/src/selection.rs`
+
+```rust
+fn bornes(t: &[u8], c: Cadre) -> Option<Cadre> {
+```
+
+### SEL-07
+
+Points où le contour croise une ligne horizontale, de gauche à droite.
+
+`moteur/src/selection.rs`
+
+```rust
+fn croiser(cotes: &[&[[f32; 2]; 2]], v: f32, sortie: &mut Vec<f32>) {
 ```
 
 ## STO
@@ -1455,6 +1791,38 @@ Petites fenêtres et animations réduites.
 @media(max-width:1380px){#bpalette{width:auto}#bpalette span{display:none}}
 ```
 
+## TAI
+
+### TAI-01
+
+Recadrage, rotations et retournements. Une attente s'affiche pour les grandes images.
+
+`app/web/image.js`
+
+```js
+export function recadrer() {
+```
+
+### TAI-02
+
+Boîte de dialogue de redimensionnement.
+
+`app/web/image.js`
+
+```js
+export async function redimensionner() {
+```
+
+### TAI-03
+
+Boîte de dialogue de la zone de dessin.
+
+`app/web/image.js`
+
+```js
+const PLACES = ["En haut à gauche", "En haut", "En haut à droite", "À gauche", "Au centre", "À droite", "En ba
+```
+
 ## TES
 
 ### TES-01
@@ -1489,12 +1857,74 @@ let rates = 0;
 
 ### TES-04
 
-Essai de l'application réelle sous Windows : ouvre une image, dessine, enregistre et vérifie le fichier.
+Essai de l'application réelle sous Windows : ouvre une image, dessine, appuie sur F5, copie, enregistre, puis vérifie le presse-papiers et le fichier.
 
 `tests/essai_windows.py`
 
 ```python
 def photo(nom):
+```
+
+## TRA
+
+### TRA-01
+
+Sens d'une rotation ou d'un retournement.
+
+`moteur/src/transformation.rs`
+
+```rust
+pub enum Sens {
+```
+
+### TRA-02
+
+Pour un pixel du résultat, donne sa place dans l'image de départ.
+
+`moteur/src/transformation.rs`
+
+```rust
+fn origine(self, g: Grille, x: usize, y: usize) -> (usize, usize) {
+```
+
+### TRA-03
+
+Tourne ou retourne un calque, sans perte.
+
+`moteur/src/transformation.rs`
+
+```rust
+fn tourner(tuiles: &[Option<Tuile>], de: Grille, sens: Sens) -> Vec<Option<Tuile>> {
+```
+
+### TRA-04
+
+Change la taille d'un calque : filtre Lanczos pour les photos, plus proche voisin pour garder des pixels nets.
+
+`moteur/src/transformation.rs`
+
+```rust
+fn redessiner(
+```
+
+### TRA-05
+
+Recadre l'image. Un cadre plus grand que l'image ajoute des bords transparents.
+
+`moteur/src/transformation.rs`
+
+```rust
+pub fn recadrer(
+```
+
+### TRA-06
+
+Retourne seulement le calque actif.
+
+`moteur/src/transformation.rs`
+
+```rust
+pub fn retourner_calque(&mut self, sens: Sens, etape: &str) -> Result<(), Erreur> {
 ```
 
 ## TUI
@@ -1547,6 +1977,16 @@ Multiplie une couleur par sa transparence, ou fait l'inverse. Le moteur travaill
 
 ```rust
 pub fn premultiplier(p: [u8; 4]) -> [u8; 4] {
+```
+
+### TUI-06
+
+Donne une tuile d'une image décalée, ou `None` si elle est vide. Sert au déplacement, au collage et au recadrage.
+
+`moteur/src/tuiles.rs`
+
+```rust
+pub fn tuile_decalee(
 ```
 
 ## VUE
@@ -1619,4 +2059,118 @@ Zoom, ajustement à la fenêtre et déplacement. L'image ne peut pas sortir enti
 
 ```js
 export function ajuster() {
+```
+
+### VUE-08
+
+Contour animé de la sélection, calculé par la carte graphique. L'animation s'arrête quand la fenêtre n'est pas active ou si le système demande moins d'animations.
+
+`app/web/vue.js`
+
+```js
+const calme = matchMedia("(prefers-reduced-motion:reduce)");
+```
+
+## ZON
+
+### ZON-01
+
+Point de départ et réglages d'une recherche de couleurs proches.
+
+`moteur/src/zone.rs`
+
+```rust
+pub struct Recherche {
+```
+
+### ZON-02
+
+Pixels ressemblants, calculés une fois par tuile et seulement si la recherche y passe.
+
+`moteur/src/zone.rs`
+
+```rust
+struct Ressemblance<'a> {
+```
+
+### ZON-03
+
+Cherche les pixels proches, dans la zone touchée ou dans toute l'image. Sert à la baguette magique et au pot de peinture.
+
+`moteur/src/zone.rs`
+
+```rust
+pub fn chercher(image: &Image, r: Recherche) -> Option<Selection> {
+```
+
+### ZON-04
+
+Remplit une tuile ligne par ligne et signale les pixels voisins à visiter dans les tuiles d'à côté.
+
+`moteur/src/zone.rs`
+
+```rust
+fn parcourir(
+```
+
+## ZSE
+
+### ZSE-01
+
+Choix entre remplacer, ajouter ou retirer, selon la touche ou le bouton. Calcul du cadre et des formes.
+
+`app/web/selection.js`
+
+```js
+const combinaison = (e, cle) => (e.button === 2 || e.altKey ? "retirer" : e.ctrlKey || e.metaKey ? "ajouter" :
+```
+
+### ZSE-02
+
+Outils rectangle, ellipse et lasso. Un simple clic désélectionne.
+
+`app/web/selection.js`
+
+```js
+export const TRACE = (forme, nom) => ({
+```
+
+### ZSE-03
+
+Outils de déplacement des pixels et de la sélection.
+
+`app/web/selection.js`
+
+```js
+export const TIRE = (pixels, nom) => ({
+```
+
+### ZSE-04
+
+Baguette magique et pot de peinture.
+
+`app/web/selection.js`
+
+```js
+const dedans = (p) => p.x >= 0 && p.y >= 0 && p.x < S.D.l && p.y < S.D.h;
+```
+
+### ZSE-05
+
+Commandes de sélection des menus.
+
+`app/web/selection.js`
+
+```js
+export const toutSelectionner = () => agir((p) => p.tout_selectionner("Tout sélectionner"));
+```
+
+### ZSE-06
+
+Contour affiché pendant le tracé, et taille de la sélection dans la barre du bas.
+
+`app/web/selection.js`
+
+```js
+export function tracerContour(c, dpr) {
 ```

@@ -9,8 +9,8 @@ const FORMATS = ["png", "jpeg", "webp"];
 const NOMS = { png: "PNG, sans perte", jpeg: "JPEG, pour les photos", webp: "WebP, pour le web" };
 
 // [IMA-01]
-const cote = () => Math.min(PLAFOND.cote, limites.cote);
-function verifier(l, h) {
+export const cote = () => Math.min(PLAFOND.cote, limites.cote);
+export function verifier(l, h) {
   if (l > cote() || h > cote()) throw new Error(`Cette image dépasse ${cote()} pixels de côté, la limite de votre carte graphique.`);
   if (l * h > PLAFOND.pixels) throw new Error(`Cette image dépasse ${PLAFOND.pixels / 1e6} mégapixels.`);
 }
@@ -24,7 +24,7 @@ export function activer(d) {
   signaler("document");
   montrerZoom();
 }
-function ajouter(d) { S.docs.push(d); activer(d); }
+export function ajouter(d) { S.docs.push(d); activer(d); }
 
 // [IMA-03]
 let occupation = 0;
