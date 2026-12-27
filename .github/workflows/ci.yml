@@ -57,8 +57,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           python3 scripts/references.py --check
-          node --check --input-type=module < essai/web/essai.js
-          for f in maquette/*.js; do node --check "$f"; done
+          for f in app/web/*.js; do node --check --input-type=module < "$f"; done
       - name: Moteur pour la page
         run: |
           wasm-bindgen --version 2>/dev/null | grep -qF "$WASM_BINDGEN" || cargo install wasm-bindgen-cli --version "$WASM_BINDGEN" --locked --force
@@ -67,16 +66,34 @@ jobs:
         run: |
           cargo fmt --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
-          cargo test --locked -p moteur
+          cargo test --locked -p moteur -p black-lab-palette
+      - name: Interface
+        if: runner.os == 'Linux'
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+          node tests/interface.cjs
       - name: Paquets
-        working-directory: essai/app
+        working-directory: app
         env:
           APPIMAGE_EXTRACT_AND_RUN: 1
           NO_STRIP: 1
         run: npx --yes "@tauri-apps/cli@$TAURI_CLI" build --bundles ${{ matrix.paquets }}
+      - name: Essai sous Windows
+        if: runner.os == 'Windows'
+        env:
+          PYTHONUTF8: 1
+        run: |
+          python -m pip install --quiet pyautogui pillow
+          python tests/essai_windows.py target/release/black-lab-palette.exe
+      - uses: actions/upload-artifact@v5
+        if: always() && runner.os == 'Windows'
+        with:
+          name: captures-Windows
+          path: captures
       - uses: actions/upload-artifact@v5
         with:
-          name: essai-pinceau-${{ runner.os }}
+          name: palette-${{ runner.os }}
           if-no-files-found: error
           path: |
             target/release/bundle/deb/*.deb

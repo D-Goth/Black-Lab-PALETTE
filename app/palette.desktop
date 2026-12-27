@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Black-Lab P.A.L.E.T.T.E.
+GenericName=Image Editor
+GenericName[fr]=Éditeur d'images
+Comment=Photo And Layer Editing Tool for Touch-up & Export
+Comment[fr]=Éditeur d'images et de photos avec calques
+Exec={{exec}} %F
+Icon={{icon}}
+Terminal=false
+Categories=Graphics;2DGraphics;RasterGraphics;
+MimeType=image/png;image/jpeg;image/webp;
+StartupWMClass=black-lab-palette

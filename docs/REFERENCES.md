@@ -7,144 +7,732 @@ Mise à jour : `python3 scripts/references.py`. Seules les définitions s'écriv
 
 ### APP-01
 
-Le document gardé par l'application, quand le moteur tourne à côté de la page.
+Transforme les arguments de lancement en chemins complets.
 
-`essai/app/src/main.rs`
+`app/src/main.rs`
 
 ```rust
-struct Etat(Mutex<Option<Document>>);
+fn arguments(liste: impl IntoIterator<Item = String>, depuis: &Path) -> Vec<PathBuf> {
 ```
 
 ### APP-02
 
-Demande envoyée par la page : réglages du pinceau et points à relier.
+Autorise des fichiers et demande à l'interface de les ouvrir.
 
-`essai/app/src/main.rs`
+`app/src/main.rs`
 
 ```rust
-struct Demande {
+fn ouvrir(app: &AppHandle, chemins: &[PathBuf]) {
 ```
 
 ### APP-03
 
-Peint et renvoie les zones modifiées, suivies de la durée du calcul.
+Bloque toute navigation hors de l'application.
 
-`essai/app/src/main.rs`
+`app/src/main.rs`
 
 ```rust
-fn peindre(etat: State<'_, Etat>, demande: Demande) -> Result<Response, String> {
+fn navigation_permise(adresse: &tauri::Url) -> bool {
 ```
 
-## BOU
+### APP-04
 
-### BOU-01
+Prépare l'application : instance unique, fenêtre, réglages et fichiers donnés au lancement.
 
-Boucle d'affichage : peint les points reçus, met l'image à jour et relève les durées.
+`app/src/main.rs`
 
-`essai/web/essai.js`
-
-```js
-const nouvelles = () => ({ images: [], moteur: [], envoi: [], retard: [], partie: false });
+```rust
+fn lancer() -> tauri::Result<()> {
 ```
 
 ## CAL
 
 ### CAL-01
 
-Un calque : ses tuiles et son opacité. Une tuile vide n'occupe pas de mémoire.
+Ajoute, duplique, supprime ou déplace un calque.
 
-`moteur/src/lib.rs`
+`moteur/src/document.rs`
 
 ```rust
-struct Calque {
+pub fn ajouter(&mut self, nom: &str, etape: &str) {
+```
+
+### CAL-02
+
+Fusionne un calque avec celui du dessous.
+
+`moteur/src/document.rs`
+
+```rust
+pub fn fusionner(&mut self, etape: &str) -> Resultat {
+```
+
+### CAL-03
+
+Change l'opacité. Sans nom d'étape, c'est un aperçu pendant le glissement du curseur.
+
+`moteur/src/document.rs`
+
+```rust
+pub fn opacite(&mut self, opacite: u8, etape: Option<&str>) {
+```
+
+## CAQ
+
+### CAQ-01
+
+Actions sur les calques.
+
+`app/web/calques.js`
+
+```js
+const nomLibre = () => { let n = S.D.calques.length + 1; while (S.D.calques.some((k) => k.nom === `Calque ${n}
+```
+
+### CAQ-02
+
+Liste des calques, avec miniatures et noms modifiables.
+
+`app/web/calques.js`
+
+```js
+function montrerCalques() {
+```
+
+### CAQ-03
+
+Réordonne les calques en les faisant glisser. Fait à la main : l'application réserve le glisser-déposer du système à l'ouverture de fichiers.
+
+`app/web/calques.js`
+
+```js
+function saisir(r, i) {
+```
+
+### CAQ-04
+
+Opacité, mode de fusion et boutons.
+
+`app/web/calques.js`
+
+```js
+$("kmode").append(...Object.entries(MODES).map(([value, textContent]) => el("option", { value, textContent }))
+```
+
+## CLA
+
+### CLA-01
+
+Raccourcis clavier.
+
+`app/web/menus.js`
+
+```js
+addEventListener("keydown", (e) => {
+```
+
+## COM
+
+### COM-01
+
+Fichiers donnés au lancement, en attente de l'interface.
+
+`app/src/commandes.rs`
+
+```rust
+pub struct EnAttente(pub Mutex<Vec<Fiche>>);
+```
+
+### COM-02
+
+Enregistre les réglages, avec une taille limitée.
+
+`app/src/commandes.rs`
+
+```rust
+pub fn garder_reglages(lieux: State<'_, Lieux>, reglages: serde_json::Value) -> Resultat<()> {
+```
+
+### COM-03
+
+Boîte de dialogue d'ouverture.
+
+`app/src/commandes.rs`
+
+```rust
+pub fn choisir_images(fenetre: WebviewWindow, fichiers: State<'_, Fichiers>) -> Vec<Fiche> {
+```
+
+### COM-04
+
+Lit une image et renvoie ses pixels, suivis de sa largeur, sa hauteur et son format.
+
+`app/src/commandes.rs`
+
+```rust
+pub fn lire_image(fichiers: State<'_, Fichiers>, id: usize) -> Resultat<Response> {
+```
+
+### COM-05
+
+Image prête à être enregistrée, gardée le temps de choisir le format et la qualité.
+
+`app/src/commandes.rs`
+
+```rust
+pub struct Export(Mutex<Option<Arc<Attente>>>);
+```
+
+### COM-06
+
+Encode l'image et garde le résultat : le poids affiché est celui du fichier écrit, sans second calcul.
+
+`app/src/commandes.rs`
+
+```rust
+fn encoder(&self, format: Format, qualite: u8) -> Resultat<Arc<Vec<u8>>> {
+```
+
+### COM-07
+
+Reçoit les pixels de l'interface et vérifie que leur nombre correspond aux dimensions.
+
+`app/src/commandes.rs`
+
+```rust
+pub fn preparer_export(export: State<'_, Export>, requete: Request<'_>) -> Resultat<()> {
+```
+
+### COM-08
+
+Enregistre dans un fichier déjà connu.
+
+`app/src/commandes.rs`
+
+```rust
+pub fn enregistrer(
+```
+
+### COM-09
+
+Boîte de dialogue « Enregistrer sous ». Si l'extension ajoutée désigne un fichier existant, rien n'est écrit.
+
+`app/src/commandes.rs`
+
+```rust
+pub fn enregistrer_sous(
+```
+
+### COM-10
+
+Ajoute l'extension du format si elle manque.
+
+`app/src/commandes.rs`
+
+```rust
+fn completer(chemin: PathBuf, format: Format) -> PathBuf {
+```
+
+## COU
+
+### COU-01
+
+Couleur principale et secondaire, et conversions entre RVB, TSV et hexadécimal.
+
+`app/web/couleurs.js`
+
+```js
+export const C = { un: "#000000", deux: "#ffffff", aun: 255, adeux: 255, cible: "un", t: 0, s: 0, v: 0 };
+```
+
+### COU-02
+
+Nuancier d'origine.
+
+`app/web/couleurs.js`
+
+```js
+const ORIGINE = (() => {
+```
+
+### COU-03
+
+Curseurs et champs de couleur.
+
+`app/web/couleurs.js`
+
+```js
+const CHAMPS = {};
+```
+
+### COU-04
+
+Roue de teinte et de saturation, à la souris et au clavier.
+
+`app/web/couleurs.js`
+
+```js
+const glisserRoue = (e) => {
+```
+
+### COU-05
+
+Nuancier, avec remplacement d'une case.
+
+`app/web/couleurs.js`
+
+```js
+let ajout = false;
+```
+
+### COU-06
+
+Relit les couleurs et le nuancier enregistrés, après vérification.
+
+`app/web/couleurs.js`
+
+```js
+const bonne = (h, a) => /^#[0-9a-f]{6}$/.test(h) && Number.isInteger(a) && a >= 0 && a <= 255;
 ```
 
 ## DOC
 
 ### DOC-01
 
-Le document : dimensions, calques, calque actif, trait en cours et zones à redessiner.
+Un calque : ses tuiles, son opacité, son mode de fusion et sa visibilité.
 
-`moteur/src/lib.rs`
+`moteur/src/document.rs`
+
+```rust
+pub struct Calque {
+```
+
+### DOC-02
+
+Contenu complet de l'image à un instant donné. En faire une copie coûte peu : les tuiles sont partagées.
+
+`moteur/src/document.rs`
+
+```rust
+pub(crate) struct Image {
+```
+
+### DOC-03
+
+Le document : image, trait en cours, zones à redessiner et étapes de l'historique.
+
+`moteur/src/document.rs`
 
 ```rust
 pub struct Document {
 ```
 
-### DOC-02
+### DOC-04
 
-Crée une image d'essai avec plusieurs calques.
+Description du document envoyée à l'interface, sans les pixels.
 
-`moteur/src/lib.rs`
+`moteur/src/document.rs`
 
 ```rust
-pub fn essai(l: usize, h: usize, calques: usize) -> Document {
+pub struct Vue<'a> {
 ```
 
-### DOC-03
+### DOC-05
 
-Dessine le motif d'une tuile de l'image d'essai.
+Crée un document vide ou à partir de pixels.
 
-`moteur/src/lib.rs`
+`moteur/src/document.rs`
 
 ```rust
-fn motif(n: usize, tx: usize, ty: usize, l: usize, h: usize) -> Option<Pixels> {
+pub fn vide(l: usize, h: usize, nom: &str, couleur: [u8; 4], etape: &str) -> Document {
+```
+
+### DOC-06
+
+Remplace l'image et marque seulement les tuiles dont l'aspect change.
+
+`moteur/src/document.rs`
+
+```rust
+fn remplacer(&mut self, image: Image) {
+```
+
+### DOC-07
+
+Ajoute une étape à l'historique et oublie les étapes annulées.
+
+`moteur/src/document.rs`
+
+```rust
+fn inscrire(&mut self, nom: &str) {
+```
+
+### DOC-08
+
+Limite l'historique à 200 étapes et 768 Mo, en retirant les plus anciennes.
+
+`moteur/src/document.rs`
+
+```rust
+fn elaguer(&mut self, memoire: usize) {
+```
+
+### DOC-09
+
+Commence un trait, le prolonge et le termine.
+
+`moteur/src/document.rs`
+
+```rust
+pub fn commencer(&mut self, pinceau: Pinceau, p: [f32; 3]) -> Resultat {
+```
+
+### DOC-10
+
+Fond le trait terminé dans le calque actif. Gommer une zone déjà vide ne crée pas d'étape.
+
+`moteur/src/document.rs`
+
+```rust
+fn finir_trait(&mut self) -> bool {
+```
+
+### DOC-11
+
+Abandonne le trait et redessine les zones qu'il touchait.
+
+`moteur/src/document.rs`
+
+```rust
+pub fn abandonner(&mut self) {
+```
+
+## DOJ
+
+### DOJ-01
+
+Crée un document pour l'interface à partir du moteur.
+
+`app/web/document.js`
+
+```js
+function creer(nom, page, plus = {}) {
+```
+
+### DOJ-02
+
+Lance une action du moteur sur l'image active, puis met l'interface à jour.
+
+`app/web/document.js`
+
+```js
+export function agir(f) {
+```
+
+### DOJ-03
+
+Récupère les zones modifiées par lots, dans la limite du temps donné.
+
+`app/web/document.js`
+
+```js
+const LOT = 12;
+```
+
+### DOJ-04
+
+Miniatures.
+
+`app/web/document.js`
+
+```js
+export function toile(octets, l, h) {
+```
+
+## ENR
+
+### ENR-01
+
+Enregistre. La question sur la qualité ou les calques n'est posée qu'une fois par image.
+
+`app/web/fichiers.js`
+
+```js
+export const enregistrer = () => ecrire(false);
+```
+
+### ENR-02
+
+Format, qualité et poids réel du fichier avant d'enregistrer.
+
+`app/web/fichiers.js`
+
+```js
+async function demander(D, { format, qualite }, sur) {
+```
+
+## ERR
+
+### ERR-01
+
+Erreurs montrées à l'utilisateur.
+
+`app/src/erreurs.rs`
+
+```rust
+pub enum Erreur {
+```
+
+### ERR-02
+
+Traduit les erreurs du système en messages compréhensibles.
+
+`app/src/erreurs.rs`
+
+```rust
+impl From<std::io::Error> for Erreur {
+```
+
+### ERR-03
+
+Envoie une erreur à l'interface sous forme de texte.
+
+`app/src/erreurs.rs`
+
+```rust
+impl Serialize for Erreur {
+```
+
+## FEN
+
+### FEN-01
+
+Place de chaque fenêtre et disposition d'origine.
+
+`app/web/fenetres.js`
+
+```js
+const FEN = { outils: "poutils", couleurs: "pcouleurs", calques: "pcalques", historique: "phist" };
+```
+
+### FEN-02
+
+Affiche les fenêtres, flottantes ou ancrées.
+
+`app/web/fenetres.js`
+
+```js
+export function placerFenetres() {
+```
+
+### FEN-03
+
+Déplace, ancre et redimensionne une fenêtre.
+
+`app/web/fenetres.js`
+
+```js
+function glisserFenetre(k) {
+```
+
+### FEN-04
+
+Boutons des fenêtres dans la barre du haut.
+
+`app/web/fenetres.js`
+
+```js
+export const NOMS = { outils: "Outils", historique: "Historique", calques: "Calques", couleurs: "Couleurs" };
+```
+
+## FIC
+
+### FIC-01
+
+Fichiers que l'utilisateur a ouverts ou enregistrés lui-même. L'interface ne connaît que leur numéro et ne peut atteindre aucun autre fichier.
+
+`app/src/fichiers.rs`
+
+```rust
+pub struct Fichiers(Mutex<Vec<PathBuf>>);
+```
+
+### FIC-02
+
+Numéro et nom d'un fichier, envoyés à l'interface.
+
+`app/src/fichiers.rs`
+
+```rust
+pub struct Fiche {
+```
+
+### FIC-03
+
+Donne un numéro à des fichiers choisis, déposés ou passés au lancement.
+
+`app/src/fichiers.rs`
+
+```rust
+pub fn autoriser(&self, chemins: &[PathBuf]) -> Vec<Fiche> {
+```
+
+### FIC-04
+
+Retrouve le chemin d'un numéro, ou refuse.
+
+`app/src/fichiers.rs`
+
+```rust
+pub fn chemin(&self, id: usize) -> Resultat<PathBuf> {
+```
+
+## FON
+
+### FON-01
+
+Fonds d'écran dessinés par le code, repris de Black L.U.X.
+
+`app/web/fonds.js`
+
+```js
+const FONDS = {
+```
+
+### FON-02
+
+Outils de dessin des fonds.
+
+`app/web/fonds.js`
+
+```js
+const W=1600,H=1000;
+```
+
+### FON-03
+
+Fond d'écran personnel.
+
+`app/web/fonds.js`
+
+```js
+async function importer(octets) {
+```
+
+### FON-04
+
+Fond flouté calculé une seule fois, pour un effet de verre sans coût à l'affichage.
+
+`app/web/fonds.js`
+
+```js
+function flou(cle, rayon) {
 ```
 
 ## FUS
 
 ### FUS-01
 
-Pose une couleur au-dessus d'une autre. Les couleurs sont prémultipliées par leur transparence.
+Modes de fusion et leur nom côté interface. « Effacer » est réservé à la gomme.
 
-`moteur/src/lib.rs`
+`moteur/src/fusion.rs`
 
 ```rust
-fn fondre(dessous: &mut [u8; 4], source: [u32; 4], force: u32) {
+pub enum Mode {
+```
+
+### FUS-02
+
+Fusion normale et effacement, en nombres entiers pour rester rapides.
+
+`moteur/src/fusion.rs`
+
+```rust
+fn normal(dessous: &mut [u8; 4], source: [u8; 4], force: u32) {
+```
+
+### FUS-03
+
+Formule commune aux autres modes, celle de la norme W3C Compositing. Seule la fonction de mélange change.
+
+`moteur/src/fusion.rs`
+
+```rust
+fn melange(d: &mut [u8; 4], s: [u8; 4], force: u32, f: impl Fn(Rvb, Rvb) -> Rvb) {
+```
+
+### FUS-04
+
+Luminosité et saturation, pour les modes Teinte, Saturation, Couleur et Luminosité.
+
+`moteur/src/fusion.rs`
+
+```rust
+fn lum(c: Rvb) -> f32 {
+```
+
+### FUS-05
+
+Fond une ligne de pixels sur une autre. Le mode est choisi une seule fois par ligne, pas par pixel.
+
+`moteur/src/fusion.rs`
+
+```rust
+pub fn fondre(
 ```
 
 ## GES
 
 ### GES-01
 
-Dessin à la main, à la souris ou au stylet.
+Position de la souris, du stylet ou des doigts, et pression du stylet.
 
-`essai/web/essai.js`
+`app/web/outils.js`
 
 ```js
-const lieu = (e) => { const b = vue.getBoundingClientRect(); return [(e.clientX - b.left - E.x) / E.z, (e.clie
+const doigts = new Map();
 ```
 
-## GLO
+### GES-02
 
-### GLO-01
+Peint les points reçus une fois par image affichée, puis termine ou abandonne le trait.
 
-Prépare l'affichage de l'image par la carte graphique (WebGL 2).
-
-`essai/web/essai.js`
+`app/web/outils.js`
 
 ```js
-function preparer() {
+function avancer(g) {
 ```
 
-### GLO-02
+### GES-03
 
-Envoie les zones modifiées à la carte graphique.
+Souris, stylet et gestes à deux doigts.
 
-`essai/web/essai.js`
+`app/web/outils.js`
 
 ```js
-function envoyer(octets, fin) {
+dessus.oncontextmenu = (e) => e.preventDefault();
 ```
 
-### GLO-03
+### GES-04
 
-Ouvre une image d'essai avec le moteur choisi.
+Barre d'espace : déplace l'image quel que soit l'outil.
 
-`essai/web/essai.js`
+`app/web/outils.js`
 
 ```js
-async function ouvrir() {
+export function espacer(v) {
+```
+
+## HIS
+
+### HIS-01
+
+Historique, annuler et rétablir.
+
+`app/web/calques.js`
+
+```js
+$("hboutons").append(...["bannuler", "bretablir"].map((i) => { const b = $(i).cloneNode(true); b.id = "h" + i;
 ```
 
 ## ICO
@@ -169,36 +757,318 @@ Choisit la version resserrée jusqu'à 48 pixels, le logo complet au-delà.
 def taille(n):
 ```
 
-## MES
+## IMA
 
-### MES-01
+### IMA-01
 
-Calculs sur les mesures : rang, moyenne et mise en forme.
+Vérifie la taille d'une image, y compris la limite de la carte graphique.
 
-`essai/web/essai.js`
+`app/web/fichiers.js`
 
 ```js
-const rang = (l, q) => { const t = [...l].sort((a, b) => a - b); return t.length ? t[Math.min(t.length - 1, Ma
+const cote = () => Math.min(PLAFOND.cote, limites.cote);
 ```
 
-### MES-02
+### IMA-02
 
-Trace trois traits en spirale et mesure leur fluidité.
+Affiche une image ouverte.
 
-`essai/web/essai.js`
+`app/web/fichiers.js`
 
 ```js
-async function mesurerTrait(taille) {
+export function activer(d) {
 ```
 
-### MES-03
+### IMA-03
 
-Test automatique : chaque moteur, avec trois tailles de pinceau, puis le tableau des résultats.
+Montre une attente pendant un travail long et bloque les autres actions.
 
-`essai/web/essai.js`
+`app/web/fichiers.js`
 
 ```js
-async function lancer() {
+let occupation = 0;
+```
+
+### IMA-04
+
+Ouvre des fichiers. Un fichier déjà ouvert est simplement affiché.
+
+`app/web/fichiers.js`
+
+```js
+export async function ouvrirFiches(fiches) {
+```
+
+### IMA-05
+
+Nouvelle image.
+
+`app/web/fichiers.js`
+
+```js
+const MODELES = [["1920x1080", "Écran Full HD"], ["3840x2160", "Écran 4K"], ["1280x720", "Miniature vidéo"], [
+```
+
+### IMA-06
+
+Ferme une image, en proposant de l'enregistrer.
+
+`app/web/fichiers.js`
+
+```js
+export async function fermer(d = S.D) {
+```
+
+### IMA-07
+
+Onglets.
+
+`app/web/fichiers.js`
+
+```js
+function montrerOnglets() {
+```
+
+## IMG
+
+### IMG-01
+
+Formats pris en charge et leurs extensions.
+
+`app/src/images.rs`
+
+```rust
+pub enum Format {
+```
+
+### IMG-02
+
+Limites de taille : 16384 pixels de côté et 120 mégapixels.
+
+`app/src/images.rs`
+
+```rust
+pub fn verifier(l: u32, h: u32) -> Resultat<()> {
+```
+
+### IMG-03
+
+Lit une image. Le format vient du contenu, pas de l'extension. La taille est vérifiée avant le décodage et l'orientation de l'appareil photo est appliquée.
+
+`app/src/images.rs`
+
+```rust
+pub fn lire(octets: &[u8]) -> Resultat<(RgbaImage, Format)> {
+```
+
+### IMG-04
+
+Convertit les couleurs en sRGB si le fichier a un profil RVB, comme les photos de téléphone en Display P3.
+
+`app/src/images.rs`
+
+```rust
+fn convertir(image: &mut RgbaImage, profil: &[u8]) {
+```
+
+### IMG-05
+
+Encode l'image. Un PNG sans transparence est écrit sans canal alpha.
+
+`app/src/images.rs`
+
+```rust
+pub fn ecrire(pixels: &[u8], l: u32, h: u32, format: Format, qualite: u8) -> Resultat<Vec<u8>> {
+```
+
+### IMG-06
+
+Pose l'image sur du blanc, pour les formats sans transparence.
+
+`app/src/images.rs`
+
+```rust
+fn sans_alpha(pixels: &[u8]) -> Vec<u8> {
+```
+
+## MEN
+
+### MEN-01
+
+Contenu des menus et raccourcis.
+
+`app/web/menus.js`
+
+```js
+export function preparerMenus() {
+```
+
+### MEN-02
+
+Ouvre et ferme les menus, à la souris et au clavier.
+
+`app/web/menus.js`
+
+```js
+function derouler(nom, b) {
+```
+
+## MSG
+
+### MSG-01
+
+Message court en bas de la fenêtre.
+
+`app/web/noyau.js`
+
+```js
+let minuteur;
+```
+
+### MSG-02
+
+Boîte de dialogue. Renvoie la valeur du bouton choisi, ou rien si elle est fermée.
+
+`app/web/noyau.js`
+
+```js
+export function boite(titre, corps, boutons) {
+```
+
+## NOY
+
+### NOY-01
+
+État de l'interface : images ouvertes, image active, outil, geste en cours. `O` contient les réglages.
+
+`app/web/noyau.js`
+
+```js
+export const S = { docs: [], D: null, outil: "pinceau", geste: null, curseur: null, espace: false, occupe: fal
+```
+
+### NOY-02
+
+Signaux entre modules, par exemple « document » quand l'image a changé.
+
+`app/web/noyau.js`
+
+```js
+const suivis = {};
+```
+
+### NOY-03
+
+Modes de fusion et leur nom affiché.
+
+`app/web/noyau.js`
+
+```js
+export const MODES = {
+```
+
+## OPT
+
+### OPT-01
+
+Réglages d'apparence d'origine et thèmes.
+
+`app/web/options.js`
+
+```js
+const ORIGINE = { theme: "fumee", fond: "cretes", verre: true, op: 58, flou: 9, accent: "#ff5c67", neutre: tru
+```
+
+### OPT-02
+
+Relit les réglages. Une valeur inattendue reprend celle d'origine.
+
+`app/web/options.js`
+
+```js
+export function relireOptions(gardees, v) {
+```
+
+### OPT-03
+
+Enregistre les réglages une demi-seconde après le dernier changement.
+
+`app/web/options.js`
+
+```js
+let attente = null;
+```
+
+### OPT-04
+
+Applique l'apparence.
+
+`app/web/options.js`
+
+```js
+export function appliquer() {
+```
+
+### OPT-05
+
+Volet des options.
+
+`app/web/options.js`
+
+```js
+function montrerOptions() {
+```
+
+## OUT
+
+### OUT-01
+
+Réglages de chaque outil, gardés d'une session à l'autre.
+
+`app/web/outils.js`
+
+```js
+const REGLAGES = { taille: ["Taille", 1, 1000, "px"], durete: ["Dureté", 0, 100, "%"], opacite: ["Opacité", 1,
+```
+
+### OUT-02
+
+Base commune au pinceau, à la gomme et au crayon.
+
+`app/web/outils.js`
+
+```js
+const TRAIT = (cle, nom, plus = {}) => ({
+```
+
+### OUT-03
+
+Les outils : nom, raccourci, icône, aide et comportement.
+
+`app/web/outils.js`
+
+```js
+export const OUTILS = {
+```
+
+### OUT-04
+
+Change d'outil et adapte le curseur.
+
+`app/web/outils.js`
+
+```js
+export function choisirOutil(o) {
+```
+
+### OUT-05
+
+Barre de réglages de l'outil.
+
+`app/web/outils.js`
+
+```js
+function montrerReglages() {
 ```
 
 ## PAG
@@ -215,21 +1085,83 @@ pub struct Page {
 
 ### PAG-02
 
-Reçoit les points de la souris ou du stylet et peint.
+Description du document au format JSON.
 
 `page/src/lib.rs`
 
 ```rust
-pub fn peindre(&mut self, taille: f32, durete: f32, debut: bool, fin: bool, points: &[f32]) {
+pub fn vue(&self) -> Result<String, String> {
+```
+
+### PAG-03
+
+Commence un trait. Les réglages reçus de l'interface sont bornés ici.
+
+`page/src/lib.rs`
+
+```rust
+pub fn commencer(
+```
+
+### PAG-04
+
+Prépare les zones à afficher. L'interface les lit ensuite dans la mémoire du moteur, sans copie.
+
+`page/src/lib.rs`
+
+```rust
+pub fn rendre(&mut self, limite: usize, x: usize, y: usize, l: usize, h: usize) -> usize {
+```
+
+### PAG-05
+
+Pipette, miniatures et image complète.
+
+`page/src/lib.rs`
+
+```rust
+pub fn couleur(&self, x: usize, y: usize) -> Option<Vec<u8>> {
+```
+
+### PAG-06
+
+Historique et calques.
+
+`page/src/lib.rs`
+
+```rust
+pub fn aller(&mut self, position: usize) {
+```
+
+### PAG-07
+
+Ramène un point dans des limites raisonnables avant de peindre.
+
+`page/src/lib.rs`
+
+```rust
+fn borner([x, y, pression]: [f32; 3]) -> [f32; 3] {
+```
+
+## PAL
+
+### PAL-01
+
+Recherche d'un outil, d'une commande ou d'une image ouverte.
+
+`app/web/menus.js`
+
+```js
+let choix = 0, trouves = [];
 ```
 
 ## PIN
 
 ### PIN-01
 
-Réglages du pinceau : taille, dureté, couleur et opacité.
+Réglages du pinceau. `pixels` donne des bords nets, pour le crayon.
 
-`moteur/src/lib.rs`
+`moteur/src/pinceau.rs`
 
 ```rust
 pub struct Pinceau {
@@ -237,96 +1169,454 @@ pub struct Pinceau {
 
 ### PIN-02
 
-Commence un trait et pose la première empreinte.
+Trait en cours. Il garde sa propre couverture : repasser au même endroit ne dépasse pas l'opacité choisie.
 
-`moteur/src/lib.rs`
+`moteur/src/pinceau.rs`
 
 ```rust
-pub fn commencer(&mut self, pinceau: Pinceau, x: f32, y: f32) {
+pub struct Trait {
 ```
 
 ### PIN-03
 
 Prolonge le trait jusqu'à un point, avec des empreintes à intervalle régulier quelle que soit la vitesse de la main.
 
-`moteur/src/lib.rs`
+`moteur/src/pinceau.rs`
 
 ```rust
-pub fn vers(&mut self, x: f32, y: f32) {
+pub fn vers(&mut self, g: Grille, p: [f32; 3], sales: &mut [Option<Cadre>]) {
 ```
 
 ### PIN-04
 
-Pose une empreinte sur les tuiles touchées et note la zone à redessiner. Le trait garde sa propre couverture : repasser au même endroit ne dépasse pas l'opacité choisie.
+Pose une empreinte sur les tuiles touchées et note la zone à redessiner.
 
-`moteur/src/lib.rs`
+`moteur/src/pinceau.rs`
 
 ```rust
-fn tamponner(&mut self, x: f32, y: f32) {
+fn tamponner(&mut self, g: Grille, p: [f32; 3], sales: &mut [Option<Cadre>]) {
 ```
 
 ### PIN-05
 
-Termine le trait et le fond dans le calque actif.
+Donne l'empreinte pour une pression et une position au quart de pixel près. Chaque variante est calculée une fois puis réutilisée.
 
-`moteur/src/lib.rs`
+`moteur/src/pinceau.rs`
 
 ```rust
-pub fn finir(&mut self) {
+fn pointe(&mut self, [x, y, pression]: [f32; 3]) -> (Rc<Vec<u8>>, usize, isize, isize) {
 ```
 
 ### PIN-06
 
-Fabrique l'empreinte du pinceau, avec un bord adouci selon la dureté.
+Dessine l'empreinte du pinceau, avec un bord adouci selon la dureté.
 
-`moteur/src/lib.rs`
+`moteur/src/pinceau.rs`
 
 ```rust
-fn pointe(p: Pinceau) -> (Vec<u8>, usize) {
+fn dessiner(p: Pinceau, rayon: f32, cx: f32, cy: f32, cote: usize) -> Vec<u8> {
+```
+
+## PRI
+
+### PRI-01
+
+Plein écran et fermeture de l'application, avec les images non enregistrées.
+
+`app/web/principal.js`
+
+```js
+export const pleinEcran = async () => fenetre.setFullscreen(!(await fenetre.isFullscreen()));
+```
+
+### PRI-02
+
+Boutons de la fenêtre et erreurs imprévues.
+
+`app/web/principal.js`
+
+```js
+$("breduire").onclick = () => fenetre.minimize();
+```
+
+### PRI-03
+
+Démarrage.
+
+`app/web/principal.js`
+
+```js
+async function demarrer() {
 ```
 
 ## REN
 
 ### REN-01
 
-Prépare les zones modifiées pour l'affichage. Chaque zone est précédée de sa position et de sa taille.
+Lit une portion de ligne d'une tuile comme une suite de pixels.
 
-`moteur/src/lib.rs`
+`moteur/src/rendu.rs`
 
 ```rust
-pub fn rendre(&mut self, sortie: &mut Vec<u8>, limite: usize) -> usize {
+fn ligne(tuile: &[u8], o: usize, l: usize) -> &[[u8; 4]] {
 ```
 
 ### REN-02
 
-Empile les calques d'une zone, avec le trait en cours à la hauteur du calque actif.
+Empile les calques visibles d'une zone, avec le trait en cours à la hauteur du calque actif.
 
-`moteur/src/lib.rs`
+`moteur/src/rendu.rs`
 
 ```rust
-fn composer(&self, i: usize, cadre: Cadre, sortie: &mut [u8]) {
+pub fn composer(
+```
+
+### REN-03
+
+Applique un trait à des pixels. Sert à l'affichage et à la validation du trait : les deux donnent donc le même résultat.
+
+`moteur/src/rendu.rs`
+
+```rust
+pub fn peindre(pixels: &mut [[u8; 4]], couverture: &[u8], t: &Trait) {
+```
+
+### REN-04
+
+Prépare les zones modifiées, celles de la partie visible d'abord. Chaque zone est précédée de sa position et de sa taille.
+
+`moteur/src/rendu.rs`
+
+```rust
+pub fn rendre(&mut self, sortie: &mut Vec<u8>, limite: usize, vue: Cadre) -> usize {
+```
+
+### REN-05
+
+Réunit tous les calques en une image complète, pour l'enregistrement.
+
+`moteur/src/rendu.rs`
+
+```rust
+pub fn aplatie(&self) -> Vec<u8> {
+```
+
+### REN-06
+
+Couleur de l'image à un endroit, pour la pipette.
+
+`moteur/src/rendu.rs`
+
+```rust
+pub fn couleur(&self, x: usize, y: usize) -> Option<[u8; 4]> {
+```
+
+### REN-07
+
+Miniature d'un calque ou de l'image, avec neuf points de mesure par pixel.
+
+`moteur/src/rendu.rs`
+
+```rust
+pub fn vignette(&self, calque: Option<usize>, l: usize, h: usize) -> Vec<u8> {
+```
+
+### REN-08
+
+Réunit plusieurs calques en un seul. Une tuile présente dans un seul calque opaque est réutilisée telle quelle.
+
+`moteur/src/rendu.rs`
+
+```rust
+pub fn fusionner(calques: &[Calque], total: usize) -> Vec<Option<crate::tuiles::Tuile>> {
+```
+
+## STO
+
+### STO-01
+
+Écrit un fichier sans jamais laisser une version à moitié écrite : fichier temporaire à côté, puis remplacement. Garde les droits du fichier et suit les liens.
+
+`app/src/stockage.rs`
+
+```rust
+pub fn ecrire(cible: &Path, octets: &[u8]) -> Resultat<()> {
+```
+
+### STO-02
+
+Crée le fichier temporaire, avec les droits habituels d'un nouveau fichier.
+
+`app/src/stockage.rs`
+
+```rust
+fn creer(dossier: &Path) -> std::io::Result<tempfile::NamedTempFile> {
+```
+
+### STO-03
+
+Enregistre les réglages.
+
+`app/src/stockage.rs`
+
+```rust
+pub fn garder(cible: &Path, valeur: &serde_json::Value) -> Resultat<()> {
+```
+
+### STO-04
+
+Relit les réglages. Un fichier abîmé est mis de côté, pas effacé.
+
+`app/src/stockage.rs`
+
+```rust
+pub fn relire(cible: &Path) -> serde_json::Value {
 ```
 
 ## STY
 
 ### STY-01
 
-Styles de l'application d'essai.
+Couleurs et éléments de base.
 
-`essai/web/style.css`
+`app/web/style.css`
 
 ```css
-:root{color-scheme:dark;--tint:#151214;--ink:#f3ecea;--soft:#b9adab;--acc:#ff5c67;--line:#f3ecea22}
+:root{color-scheme:dark;--tint:#151214;--ink:#f3ecea;--soft:#b9adab;--acc:#ff5c67;--on:#1b0507;--op:58%;--code
+```
+
+### STY-02
+
+Fond, verre et grille de la fenêtre.
+
+`app/web/style.css`
+
+```css
+#fond{position:fixed;inset:0;background:center/cover no-repeat}
+```
+
+### STY-03
+
+Barre du haut.
+
+`app/web/style.css`
+
+```css
+#barre{grid-column:1/-1;display:flex;align-items:center;gap:2px;padding:0 6px 0 14px}
+```
+
+### STY-04
+
+Outils.
+
+`app/web/style.css`
+
+```css
+#outils{display:flex;flex-direction:column;gap:2px;padding:2px 6px 7px;overflow:auto;scrollbar-width:none}
+```
+
+### STY-05
+
+Onglets, réglages et image.
+
+`app/web/style.css`
+
+```css
+#corps{display:flex;flex-direction:column;overflow:hidden}
+```
+
+### STY-06
+
+Fenêtres flottantes ou ancrées.
+
+`app/web/style.css`
+
+```css
+.panneau{flex:none;display:flex;flex-direction:column;overflow:hidden}
+```
+
+### STY-07
+
+Barre du bas, menus, options et boîtes de dialogue.
+
+`app/web/style.css`
+
+```css
+#etat{grid-column:1/-1;display:flex;align-items:center;gap:2px;padding:0 6px;font-size:13px;color:var(--soft);
+```
+
+### STY-08
+
+Petites fenêtres et animations réduites.
+
+`app/web/style.css`
+
+```css
+@media(max-width:1380px){#bpalette{width:auto}#bpalette span{display:none}}
+```
+
+## TES
+
+### TES-01
+
+Remplace la partie native par une simulation, pour tester l'interface dans un navigateur.
+
+`tests/interface.cjs`
+
+```js
+function simuler() {
+```
+
+### TES-02
+
+Scénarios.
+
+`tests/interface.cjs`
+
+```js
+essai("dessiner, annuler, rétablir", async (p) => {
+```
+
+### TES-03
+
+Lance tous les scénarios en parallèle.
+
+`tests/interface.cjs`
+
+```js
+let rates = 0;
+```
+
+### TES-04
+
+Essai de l'application réelle sous Windows : ouvre une image, dessine, enregistre et vérifie le fichier.
+
+`tests/essai_windows.py`
+
+```python
+def photo(nom):
 ```
 
 ## TUI
 
 ### TUI-01
 
-Pixels d'une tuile de 256 × 256. L'image est découpée en tuiles pour ne garder en mémoire et ne recalculer que ce qui sert.
+Pixels d'une tuile de 256 × 256. L'image est découpée en tuiles partagées entre les étapes de l'historique : seules celles qui changent sont recopiées.
 
-`moteur/src/lib.rs`
+`moteur/src/tuiles.rs`
 
 ```rust
-type Pixels = Vec<u8>;
+pub type Tuile = Rc<Vec<u8>>;
+```
+
+### TUI-02
+
+Rectangle en pixels, avec sa réunion et son intersection.
+
+`moteur/src/tuiles.rs`
+
+```rust
+pub struct Cadre {
+```
+
+### TUI-03
+
+Passe d'un numéro de tuile à sa place dans l'image, pour des dimensions données.
+
+`moteur/src/tuiles.rs`
+
+```rust
+pub struct Grille {
+```
+
+### TUI-04
+
+Découpe une image complète en tuiles. Une tuile entièrement transparente n'est pas gardée.
+
+`moteur/src/tuiles.rs`
+
+```rust
+pub fn decouper(self, pixels: &[u8]) -> Vec<Option<Tuile>> {
+```
+
+### TUI-05
+
+Multiplie une couleur par sa transparence, ou fait l'inverse. Le moteur travaille en couleurs multipliées, les fichiers non.
+
+`moteur/src/tuiles.rs`
+
+```rust
+pub fn premultiplier(p: [u8; 4]) -> [u8; 4] {
+```
+
+## VUE
+
+### VUE-01
+
+Affichage par la carte graphique (WebGL 2) : damier, pixels nets au-delà de 200 %, moyenne de plusieurs points quand l'image est réduite.
+
+`app/web/vue.js`
+
+```js
+const SOMMETS = `#version 300 es
+```
+
+### VUE-02
+
+Reprise après une perte de la carte graphique, par exemple à la sortie de veille.
+
+`app/web/vue.js`
+
+```js
+toile.addEventListener("webglcontextlost", (e) => { e.preventDefault(); gl = null; });
+```
+
+### VUE-03
+
+Garde chaque image dans une texture et n'y envoie que les zones modifiées.
+
+`app/web/vue.js`
+
+```js
+function texturer(d) {
+```
+
+### VUE-04
+
+Dessine une image de l'interface, uniquement quand quelque chose a changé.
+
+`app/web/vue.js`
+
+```js
+export const rafraichir = () => { if (!demande) { demande = true; requestAnimationFrame(peindre); } };
+```
+
+### VUE-05
+
+Grille de pixels et contour du pinceau.
+
+`app/web/vue.js`
+
+```js
+function superposer() {
+```
+
+### VUE-06
+
+Règles.
+
+`app/web/vue.js`
+
+```js
+export const REGLE = 20;
+```
+
+### VUE-07
+
+Zoom, ajustement à la fenêtre et déplacement. L'image ne peut pas sortir entièrement de l'écran.
+
+`app/web/vue.js`
+
+```js
+export function ajuster() {
 ```

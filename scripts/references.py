@@ -11,9 +11,9 @@ PLACEHOLDER = "À documenter."
 
 def codes():
     trouves = {}
-    fichiers = [p for d in ("moteur/src", "page/src", "essai/app/src") for p in sorted((RACINE / d).glob("*.rs"))]
-    fichiers += sorted(p for p in (RACINE / "essai" / "web").iterdir() if p.suffix in {".js", ".css"})
-    fichiers.append(RACINE / "scripts" / "icones.py")
+    fichiers = [p for d in ("moteur/src", "page/src", "app/src") for p in sorted((RACINE / d).glob("*.rs"))]
+    fichiers += sorted(p for p in (RACINE / "app" / "web").iterdir() if p.suffix in {".js", ".css"})
+    fichiers += [RACINE / "tests" / "interface.cjs", RACINE / "tests" / "essai_windows.py", RACINE / "scripts" / "icones.py"]
     for fichier in fichiers:
         lignes = fichier.read_text(encoding="utf-8").splitlines()
         for i, ligne in enumerate(lignes):
@@ -41,7 +41,7 @@ def generer():
         if code[:3] != module:
             module = code[:3]
             sortie.append(f"## {module}\n")
-        langue = {".rs": "rust", ".py": "python", ".js": "js", ".mjs": "js"}.get(pathlib.Path(fichier).suffix, "css")
+        langue = {".rs": "rust", ".py": "python", ".js": "js", ".cjs": "js"}.get(pathlib.Path(fichier).suffix, "css")
         sortie.append(f"### {code}\n\n{connues.get(code, PLACEHOLDER)}\n\n`{fichier}`\n\n```{langue}\n{extrait}\n```\n")
     return "\n".join(sortie)
 

@@ -1,0 +1,230 @@
+const { chromium } = require("playwright");
+const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
+const WEB = path.join(__dirname, "../app/web"), TYPES = { html: "text/html", js: "text/javascript", css: "text/css", png: "image/png", wasm: "application/wasm" };
+const captures = process.env.CAPTURES;
+
+// [TES-01]
+function simuler() {
+  const T = (window.T = { appels: [], ecoute: {}, reglages: null, detruite: false });
+  const image = (l, h) => {
+    const o = new Uint8Array(l * h * 4 + 12), v = new DataView(o.buffer);
+    for (let i = 0; i < l * h; i++) o.set([(i % l) * 255 / l, 120, (i / l) * 255 / h, 255], i * 4);
+    [l, h, 1].forEach((n, i) => v.setUint32(l * h * 4 + i * 4, n, true));
+    return o.buffer;
+  };
+  const reponses = {
+    demarrer: () => ({ version: "test", reglages: T.reglages, fichiers: [], cote_max: 16384, pixels_max: 12e7 }),
+    choisir_images: () => [{ id: 0, nom: "photo.jpg" }],
+    lire_image: ({ id }) => (id ? Promise.reject("Illisible") : image(3000, 2000)),
+    preparer_export: (c) => { T.corps = c.length; },
+    peser: ({ qualite }) => qualite * 12345,
+    enregistrer: () => null,
+    enregistrer_sous: ({ propose }) => ({ id: 5, nom: propose }),
+    garder_reglages: ({ reglages }) => { T.garde = structuredClone(reglages); },
+    oublier_export: () => null,
+  };
+  const f = { isFullscreen: async () => false, setFullscreen: async (v) => { T.plein = v; }, minimize: async () => {}, toggleMaximize: async () => {}, setTitle: async (t) => { T.titre = t; }, destroy: async () => { T.detruite = true; }, onCloseRequested: async (g) => { T.fermer = g; } };
+  window.__TAURI__ = { core: { invoke: async (n, a) => { T.appels.push(n); return reponses[n](a); } }, window: { getCurrentWindow: () => f }, event: { listen: async (n, g) => { T.ecoute[n] = g; } } };
+}
+
+(async () => {
+  const serveur = http.createServer((q, r) => { const f = path.join(WEB, q.url === "/" ? "index.html" : q.url); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.setHeader("content-type", TYPES[f.split(".").pop()]); fs.createReadStream(f).pipe(r); }).listen(0);
+  const adresse = `http://localhost:${serveur.address().port}/`, navigateur = await chromium.launch(), erreurs = [];
+  const ouvrir = async (l = 1440, h = 900) => {
+    const p = await navigateur.newPage({ viewport: { width: l, height: h } });
+    p.on("pageerror", (e) => erreurs.push(e.message));
+    p.on("console", (m) => m.type() === "error" && !/404/.test(m.text()) && erreurs.push(m.text()));
+    await p.addInitScript(simuler);
+    await p.goto(adresse);
+    await p.waitForSelector("#outils [aria-pressed=true]", { timeout: 10000 }).catch(async (e) => { console.log("Démarrage :", erreurs, await p.textContent("#message")); throw e; });
+    return p;
+  };
+  const essais = [];
+  const essai = (nom, f) => essais.push([nom, f]);
+  const etapes = (p) => p.locator("#historique button").allTextContents();
+  const photo = (p, nom) => captures && p.screenshot({ path: `${captures}/${nom}.png` });
+  const neuve = async (p, l = 800, h = 600) => {
+    await p.keyboard.press("Control+n");
+    await p.locator("#boite input").nth(0).fill(String(l));
+    await p.locator("#boite input").nth(1).fill(String(h));
+    await p.click("#boite .fort");
+    await p.waitForSelector(`#dim:text-is("${l} × ${h} px")`);
+  };
+  const milieu = async (p) => { const b = await p.locator("#dessus").boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const trait = async (p, dx = 0, dy = 0, bouton = "left") => {
+    const [x, y] = await milieu(p);
+    await p.mouse.move(x - 80 + dx, y + dy);
+    await p.mouse.down({ button: bouton });
+    await p.mouse.move(x + 80 + dx, y + dy, { steps: 8 });
+    await p.mouse.up({ button: bouton });
+  };
+  const pixel = async (p) => {
+    const [x, y] = await milieu(p);
+    await p.keyboard.press("k");
+    await p.mouse.click(x, y);
+    return p.inputValue("#hexa");
+  };
+
+  // [TES-02]
+  essai("dessiner, annuler, rétablir", async (p) => {
+    assert(await p.isVisible("#vide"));
+    await neuve(p);
+    await trait(p);
+    assert.deepEqual(await etapes(p), ["Nouvelle image", "Pinceau"]);
+    assert.equal(await pixel(p), "000000");
+    await p.keyboard.press("Control+z");
+    assert.equal(await pixel(p), "FFFFFF");
+    await p.keyboard.press("Control+y");
+    assert.equal(await pixel(p), "000000");
+    assert((await p.getAttribute(".onglet", "class")).includes("sale"));
+    await photo(p, "dessin");
+  });
+  essai("gomme, crayon et clic droit", async (p) => {
+    await neuve(p);
+    await p.keyboard.press("e");
+    await trait(p);
+    await p.keyboard.press("b");
+    await p.keyboard.press("x");
+    await trait(p, 0, 0, "right");
+    assert.equal(await pixel(p), "000000");
+    await p.keyboard.press("p");
+    await trait(p, 0, 40);
+    assert.deepEqual(await etapes(p), ["Nouvelle image", "Gomme", "Pinceau", "Crayon"]);
+  });
+  essai("échap abandonne le trait", async (p) => {
+    await neuve(p);
+    const [x, y] = await milieu(p);
+    await p.mouse.move(x, y);
+    await p.mouse.down();
+    await p.mouse.move(x + 50, y, { steps: 4 });
+    await p.keyboard.press("Escape");
+    await p.mouse.up();
+    assert.equal((await etapes(p)).length, 1);
+    assert.equal(await pixel(p), "FFFFFF");
+  });
+  essai("calques", async (p) => {
+    await neuve(p);
+    await p.click("[title='Ajouter un calque']");
+    await trait(p);
+    await p.keyboard.press("F4");
+    await p.selectOption("#kmode", "multiply");
+    await p.locator("#kopacite").fill("50");
+    await p.locator("#kopacite").dispatchEvent("change");
+    assert.match(await pixel(p), /^(7F|80)/);
+    await photo(p, "calques");
+    const noms = () => p.locator(".calque span").allTextContents();
+    assert.deepEqual(await noms(), ["Calque 2", "Fond"]);
+    const a = await p.locator(".calque").nth(0).boundingBox(), b = await p.locator(".calque").nth(1).boundingBox();
+    await p.mouse.move(a.x + 80, a.y + 15);
+    await p.mouse.down();
+    await p.mouse.move(b.x + 80, b.y + b.height - 8, { steps: 6 });
+    await p.mouse.up();
+    assert.deepEqual(await noms(), ["Fond", "Calque 2"]);
+    await p.keyboard.press("Control+z");
+    assert.deepEqual(await noms(), ["Calque 2", "Fond"]);
+    await p.locator(".calque span").nth(0).dblclick();
+    await p.keyboard.type("Ombres");
+    await p.keyboard.press("Enter");
+    assert.deepEqual(await noms(), ["Ombres", "Fond"]);
+    await p.locator(".calque button").nth(0).click();
+    await p.keyboard.press("b");
+    const n = (await etapes(p)).length;
+    await trait(p);
+    assert.equal((await etapes(p)).length, n);
+    assert.match(await p.textContent("#message"), /masqué/);
+    await p.locator(".calque button").nth(0).click();
+    await p.keyboard.press("Control+e");
+    assert.deepEqual(await noms(), ["Fond"]);
+    assert.match(await pixel(p), /^(7F|80)/);
+  });
+  essai("ouvrir et enregistrer", async (p) => {
+    await p.keyboard.press("Control+o");
+    await p.waitForSelector(".onglet.on");
+    assert.equal(await p.textContent("#dim"), "3000 × 2000 px");
+    await photo(p, "photo");
+    await trait(p);
+    await p.keyboard.press("Control+s");
+    await p.waitForSelector("#boite[open]");
+    assert.match(await p.textContent("#boite h2"), /photo\.jpg/);
+    await p.waitForFunction(() => /Mo/.test(document.querySelector("#boite").textContent));
+    await photo(p, "enregistrer");
+    await p.click("#boite .fort");
+    await p.waitForSelector(".onglet:not(.sale)");
+    assert.equal(await p.evaluate(() => T.corps), 3000 * 2000 * 4 + 8);
+    await trait(p, 0, 60);
+    await p.waitForSelector(".onglet.sale");
+    await p.keyboard.press("Control+s");
+    await p.waitForSelector(".onglet:not(.sale)");
+    assert(!(await p.isVisible("#boite")));
+    await p.keyboard.press("Control+Shift+S");
+    await p.selectOption("#boite select", "webp");
+    await p.click("#boite .fort");
+    await p.waitForFunction(() => document.querySelector(".onglet").textContent === "photo.webp");
+    assert.match(await p.evaluate(() => T.titre), /^photo\.webp/);
+    await p.evaluate(() => T.ecoute.ouvrir({ payload: [{ id: 9, nom: "cassee.png" }] }));
+    await p.waitForFunction(() => /cassee/.test(document.querySelector("#message").textContent));
+    assert(!(await p.isVisible("#attente")));
+  });
+  essai("fermer demande confirmation", async (p) => {
+    await neuve(p);
+    await neuve(p, 300, 200);
+    assert.equal(await p.locator(".onglet").count(), 2);
+    await trait(p);
+    await p.keyboard.press("Control+w");
+    await p.keyboard.press("Escape");
+    assert.equal(await p.locator(".onglet").count(), 2);
+    await p.evaluate(() => { T.fermer({ preventDefault() {} }); });
+    await p.click("#boite button:has-text('Annuler')");
+    assert.equal(await p.evaluate(() => T.detruite), false);
+    await p.keyboard.press("Control+w");
+    await p.click("#boite button:has-text('Ne pas enregistrer')");
+    await p.waitForFunction(() => document.querySelectorAll(".onglet").length === 1);
+    await p.evaluate(() => { T.fermer({ preventDefault() {} }); });
+    await p.waitForFunction(() => T.detruite);
+  });
+  essai("zoom, déplacement, fenêtres, options", async (p) => {
+    await neuve(p);
+    await p.keyboard.press("Control+1");
+    assert.equal(await p.textContent("#pzoom"), "100 %");
+    const [x, y] = await milieu(p);
+    await p.mouse.move(x, y);
+    const lu = () => p.textContent("#position"), avant = await lu();
+    await p.keyboard.down(" ");
+    await p.mouse.down();
+    await p.mouse.move(x + 50, y + 30, { steps: 3 });
+    await p.mouse.up();
+    await p.keyboard.up(" ");
+    assert.equal(await lu(), avant);
+    await p.keyboard.down("Control");
+    for (let i = 0; i < 25; i++) await p.mouse.wheel(0, -120);
+    await p.keyboard.up("Control");
+    await p.waitForTimeout(150);
+    await photo(p, "pixels");
+    await p.click("#menus button:has-text('Fenêtres')");
+    await p.click("#deroulant button:has-text('Tout ancrer')");
+    await p.keyboard.press("Control+0");
+    await photo(p, "ancrees");
+    await p.keyboard.press("Control+,");
+    await p.click("#apparence button:has-text('Papier')");
+    await photo(p, "options");
+    await p.keyboard.press("Escape");
+    await p.waitForFunction(() => T.garde?.theme === "clair" && T.garde.fenetres.calques.ancre === "droite");
+    await p.keyboard.press("Control+p");
+    await p.keyboard.type("gomm");
+    await p.keyboard.press("Enter");
+    assert.match(await p.textContent("#reglages"), /Gomme/);
+  });
+  essai("petite fenêtre", async (p) => { await neuve(p); await trait(p); assert.equal((await etapes(p)).length, 2); await photo(p, "petite"); });
+
+  // [TES-03]
+  let rates = 0;
+  await Promise.all(essais.map(async ([nom, f]) => {
+    const p = await ouvrir(...(nom === "petite fenêtre" ? [720, 700] : []));
+    p.setDefaultTimeout(15000);
+    try { await f(p); console.log("ok   ", nom); } catch (e) { rates++; console.log("RATÉ ", nom, await p.textContent("#message"), "\n", e.stack.split("\n").slice(0, 12).join("\n")); await photo(p, "rate-" + rates); }
+  }));
+  if (erreurs.length) console.log("Erreurs de page :", [...new Set(erreurs)].join("\n"));
+  await navigateur.close();
+  serveur.close();
+  process.exit(rates || erreurs.length ? 1 : 0);
+})();

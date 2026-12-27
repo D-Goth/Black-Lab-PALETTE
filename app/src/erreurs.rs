@@ -1,0 +1,52 @@
+use serde::{Serialize, Serializer};
+
+// [ERR-01]
+#[derive(Debug, thiserror::Error)]
+pub enum Erreur {
+    #[error("Ce fichier n'a pas été ouvert depuis l'application.")]
+    AccesRefuse,
+    #[error("Ce fichier n'existe pas ou n'existe plus.")]
+    Introuvable,
+    #[error("Droits insuffisants pour ce fichier ou ce dossier.")]
+    Droits,
+    #[error("Ce fichier n'est pas une image PNG, JPEG ou WebP lisible.")]
+    Illisible,
+    #[error("Cette image est trop grande : la limite est de {0} pixels de côté et {1} mégapixels.")]
+    TropGrande(u32, u64),
+    #[error("Le format WebP est limité à 16383 pixels de côté.")]
+    WebpTropGrand,
+    #[error("« {0} » existe déjà. Choisissez un autre nom.")]
+    Existe(String),
+    #[error("Aucune image à enregistrer.")]
+    RienAEnregistrer,
+    #[error("Erreur système : {0}")]
+    Systeme(String),
+}
+
+// [ERR-02]
+impl From<std::io::Error> for Erreur {
+    fn from(e: std::io::Error) -> Self {
+        match e.kind() {
+            std::io::ErrorKind::NotFound => Self::Introuvable,
+            std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::ReadOnlyFilesystem => {
+                Self::Droits
+            }
+            _ => Self::Systeme(e.to_string()),
+        }
+    }
+}
+
+impl From<serde_json::Error> for Erreur {
+    fn from(e: serde_json::Error) -> Self {
+        Self::Systeme(e.to_string())
+    }
+}
+
+// [ERR-03]
+impl Serialize for Erreur {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&self.to_string())
+    }
+}
+
+pub type Resultat<T> = Result<T, Erreur>;

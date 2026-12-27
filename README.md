@@ -6,28 +6,30 @@
 
 Un éditeur d'images et de photos léger pour Linux et Windows, dans l'esprit de Paint.NET : simple à prendre en main, assez puissant pour le quotidien.
 
-![Maquette de l'interface](docs/apercu.png)
+![Interface de P.A.L.E.T.T.E.](docs/apercu.png)
 
-> Projet au tout début. L'image ci-dessus est une maquette : l'application n'est pas encore utilisable.
+> En développement. Gardez une copie de vos images importantes.
 
-## Où en est le projet
+## Ce qui fonctionne
 
-- **Interface** : maquette validée, dans le dossier [maquette](maquette). Ouvrez `maquette/index.html` dans un navigateur pour l'essayer. Elle n'enregistre aucun fichier.
-- **Moteur** : premières bases en Rust, dans le dossier [moteur](moteur). L'image est découpée en tuiles, avec des calques et un pinceau.
-- **Essai du pinceau** : une petite application, dans le dossier [essai](essai), qui mesure la fluidité du dessin sur une grande image.
+- **Fichiers** : ouvrir et enregistrer en PNG, JPEG et WebP, avec le poids du fichier affiché avant d'enregistrer. L'orientation des photos et leur profil de couleurs sont respectés à l'ouverture.
+- **Dessin** : pinceau, gomme, crayon et pipette, à la souris ou au stylet, avec la pression.
+- **Calques** : opacité, 17 modes de fusion, ordre, fusion et aplatissement.
+- **Historique** : jusqu'à 200 étapes, avec retour direct à l'une d'elles.
+- **Grandes images** : jusqu'à 120 mégapixels, selon la carte graphique.
+- **Interface** : fenêtres flottantes ou ancrées, 4 thèmes, fonds d'écran et effet de verre désactivable.
 
-## Prévu pour la première version
+Les métadonnées des photos (date, lieu, appareil) ne sont pas recopiées dans le fichier enregistré.
 
-- Ouvrir et enregistrer en PNG, JPEG et WebP
-- Calques et annulation
-- Pinceau, gomme, sélections, remplissage
-- Texte et recadrage
+## Prévu
 
-Viendront ensuite les réglages de couleurs, les flous et les autres effets de la maquette. La lecture des fichiers PSD est à l'étude.
+- Sélections, déplacement, remplissage, recadrage et texte
+- Réglages de couleurs, flous et autres effets, déjà présents dans la [maquette](maquette)
+- Lecture des fichiers PSD, à l'étude
 
-## Compiler l'essai du pinceau
+## Compiler
 
-Il faut Rust, Node.js, les [dépendances de Tauri](https://tauri.app/start/prerequisites/) et `wasm-bindgen-cli`.
+Il faut Rust, Node.js, les [dépendances de Tauri](https://tauri.app/start/prerequisites/) et `wasm-bindgen-cli` 0.2.131.
 
 ```bash
 rustup target add wasm32-unknown-unknown
@@ -38,8 +40,15 @@ rustup target add wasm32-unknown-unknown
 ```
 
 ```bash
-cd essai/app && npx @tauri-apps/cli@2 build
+cd app && npx @tauri-apps/cli@2 build
 ```
+
+## Organisation
+
+- [moteur](moteur) : calques, pinceau, fusion et historique, en Rust.
+- [page](page) : le moteur compilé en WebAssembly pour l'interface.
+- [app](app) : l'application Tauri, avec l'interface dans `app/web`.
+- [tests](tests) : scénarios de l'interface et essai sous Windows.
 
 Les codes `[MOD-NN]` présents dans les sources sont expliqués dans [docs/REFERENCES.md](docs/REFERENCES.md).
 
@@ -47,4 +56,4 @@ Les codes `[MOD-NN]` présents dans les sources sont expliqués dans [docs/REFER
 
 P.A.L.E.T.T.E. est sous licence [GPL-3.0](LICENSE).
 
-La police Figtree, incluse dans la maquette et l'essai, est sous [licence OFL](docs/licences/Figtree-OFL.txt).
+La police Figtree, incluse dans l'application et la maquette, est sous [licence OFL](docs/licences/Figtree-OFL.txt).

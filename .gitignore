@@ -1,5 +1,6 @@
 /target
-/essai/web/wasm
-/essai/app/gen
+/app/web/wasm
+/app/gen
 node_modules
 __pycache__
+captures

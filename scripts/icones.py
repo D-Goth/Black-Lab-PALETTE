@@ -4,7 +4,7 @@ import pathlib
 from PIL import Image, ImageDraw
 
 RACINE = pathlib.Path(__file__).resolve().parent.parent
-APP = RACINE / "essai" / "app" / "icons"
+APP = RACINE / "app" / "icons"
 logo = Image.open(RACINE / "icones" / "logo.png").convert("RGBA")
 
 # [ICO-01]
@@ -27,4 +27,4 @@ for nom, n in {"32x32": 32, "128x128": 128, "128x128@2x": 256, "icon": 512}.item
 tailles = [16, 24, 32, 48, 64, 128, 256]
 images = [taille(n) for n in tailles]
 images[-1].save(APP / "icon.ico", sizes=[(n, n) for n in tailles], append_images=images[:-1])
-taille(48).save(RACINE / "maquette" / "logo.png")
+taille(48).save(RACINE / "app" / "web" / "logo.png")
